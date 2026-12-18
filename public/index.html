@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot Office</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='3' y='4' width='10' height='8' fill='%2362e6ff'/><rect x='5' y='6' width='2' height='2' fill='%23141a28'/><rect x='9' y='6' width='2' height='2' fill='%23141a28'/><rect x='7' y='1' width='2' height='3' fill='%23ffd84a'/></svg>">
+<style>
+  @font-face { font-family: 'Pixelify Sans'; src: url(fonts/pixelify.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+  @font-face { font-family: 'Silkscreen'; src: url(fonts/silkscreen.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Silkscreen'; src: url(fonts/silkscreen-bold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+  :root {
+    --bg: #14112a; --out: #261c2e; --win1: #34459c; --win2: #18215a; --edge: #e8ecff; --text: #f4f1ff; --muted: #aab2e0;
+    --cyan: #7ff0ff; --green: #7dff9a; --amber: #ffb347; --wood1: #8a5634; --wood2: #5e381f;
+    --pix: 'Pixelify Sans', ui-monospace, Menlo, monospace; --silk: 'Silkscreen', 'Pixelify Sans', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; color: var(--text); font: 15px/1.3 var(--pix); overflow: hidden; -webkit-font-smoothing: none; }
+  body { display: grid; grid-template-columns: 1fr 360px; grid-template-rows: 56px 1fr; background: var(--bg);
+    background-image: radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px); background-size: 8px 8px; }
+  body.panel-hidden { grid-template-columns: 1fr 0; }
+  body.panel-hidden aside { display: none; }
+  /* SNES-style window: dark outline, light bevel, blue gradient */
+  .win { background: linear-gradient(180deg, var(--win1), var(--win2)); border: 3px solid var(--edge); border-radius: 7px;
+    box-shadow: 0 0 0 3px var(--out), 4px 5px 0 3px rgba(0,0,0,.35), inset 0 2px 0 rgba(255,255,255,.18), inset 0 -2px 0 rgba(0,0,0,.25); }
+  header.top { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: 0 16px; background: linear-gradient(180deg, #2b2457, #1b1640);
+    border-bottom: 3px solid var(--out); box-shadow: inset 0 -3px 0 #4d3f8f; }
+  .brand { display: flex; align-items: center; gap: 10px; font: 700 18px/1 var(--silk); letter-spacing: .06em; color: #fff6e0; text-shadow: 2px 2px 0 var(--out); }
+  .brand .logo { width: 28px; height: 28px; image-rendering: pixelated; filter: drop-shadow(2px 2px 0 var(--out)); }
+  .conn { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 14px; }
+  .conn::before { content: ''; width: 9px; height: 9px; background: #e04545; box-shadow: 0 0 0 2px var(--out); }
+  .conn.on::before { background: var(--green); animation: blink 1.6s steps(2) infinite; }
+  .stats { display: flex; gap: 12px; margin-left: auto; }
+  .stat { display: flex; align-items: baseline; gap: 7px; padding: 3px 11px; font-size: 14px; color: var(--muted); }
+  .stat b { font: 700 18px var(--silk); color: var(--text); text-shadow: 2px 2px 0 var(--out); }
+  .stat.working b { color: var(--green); } .stat.waiting b { color: var(--amber); }
+  .tbtn { color: var(--text); padding: 4px 12px; cursor: pointer; font: 700 13px var(--silk); text-shadow: 1px 1px 0 var(--out); }
+  .tbtn:hover { filter: brightness(1.15); } .tbtn:active { transform: translateY(2px); }
+  main { position: relative; min-width: 0; }
+  #view { width: 100%; height: 100%; display: block; cursor: grab; }
+  .hint { position: absolute; left: 16px; bottom: 14px; color: #e8ecff; font-size: 14px; padding: 5px 11px; pointer-events: none; }
+  .hint { animation: hintOut 1s ease 9s forwards; }
+  @keyframes hintOut { to { opacity: 0; transform: translateY(8px); } }
+  #empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  #empty[hidden] { display: none; }
+  #empty .card { pointer-events: auto; max-width: 440px; text-align: center; padding: 20px 24px; }
+  #empty h2 { margin: 0 0 8px; font: 700 18px var(--silk); }
+  #empty p { margin: 0 0 14px; color: var(--muted); }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: #0f1438; border: 2px solid var(--out); padding: 1px 5px; color: var(--cyan); }
+  aside { background: linear-gradient(180deg, #221c4a, #17133a); border-left: 3px solid var(--out); box-shadow: inset 3px 0 0 #4d3f8f; display: flex; flex-direction: column; min-height: 0; }
+  aside h3 { margin: 0; padding: 14px 18px 8px; font: 700 14px var(--silk); letter-spacing: .08em; color: #fff6e0; text-shadow: 2px 2px 0 var(--out); }
+  #panel-body { overflow-y: auto; padding: 6px 14px 18px; flex: 1; scrollbar-color: #4d3f8f transparent; }
+  .proj { margin: 0 0 16px; overflow: hidden; }
+  .proj header { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: linear-gradient(180deg, var(--wood1), var(--wood2)); border-bottom: 3px solid var(--out); }
+  .dot { width: 10px; height: 10px; background: hsl(var(--hue),85%,62%); box-shadow: 0 0 0 2px var(--out); flex: none; }
+  .pname { font: 700 13px var(--silk); color: #fff6e0; text-shadow: 1px 1px 0 var(--out); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pcount { margin-left: auto; color: #f0d6b4; font-size: 13px; white-space: nowrap; }
+  .bot { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-top: 2px solid rgba(0,0,0,.22); color: inherit; padding: 6px 10px; cursor: pointer; font: inherit; position: relative; }
+  .bot:first-of-type { border-top: 0; }
+  .bot:hover { background: rgba(255,255,255,.07); }
+  .bot.sel { background: rgba(127,240,255,.12); }
+  .bot.sel::before { content: '▶'; position: absolute; left: -1px; color: #fff; font-size: 11px; animation: nudge .6s steps(2) infinite; }
+  @keyframes nudge { 50% { transform: translateX(3px); } }
+  .bot img, .insp-head img { width: 29px; height: 44px; image-rendering: pixelated; flex: none; }
+  .bmain { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .bname { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 1px 0 var(--out); }
+  .btitle { color: var(--muted); font-weight: 400; text-shadow: none; }
+  .bdoing { color: #cdd3f3; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip { flex: none; font: 700 10px var(--silk); text-transform: uppercase; padding: 3px 6px 2px; background: #0f1438; box-shadow: 0 0 0 2px var(--out); border: 1px solid currentColor; }
+  .chip.working { color: var(--green); } .chip.waiting { color: var(--amber); animation: blink 1s steps(2) infinite; } .chip.idle, .chip.done { color: var(--muted); }
+  @keyframes blink { 50% { opacity: .4; } }
+  .inspector { margin: 0 0 18px; padding: 12px 13px; }
+  .insp-head { display: flex; gap: 12px; align-items: center; }
+  .insp-head img { width: 40px; height: 62px; filter: drop-shadow(2px 2px 0 rgba(0,0,0,.35)); }
+  .insp-name { font: 700 17px var(--silk); text-shadow: 2px 2px 0 var(--out); }
+  .insp-proj { color: var(--muted); }
+  .branch { font-size: 13px; color: var(--cyan); }
+  .x { margin-left: auto; align-self: flex-start; background: none; border: 0; color: #fff; font: 700 18px var(--silk); cursor: pointer; line-height: 1; text-shadow: 2px 2px 0 var(--out); }
+  .insp-title { margin: 10px 0 2px; color: #fff6e0; }
+  .insp-row { display: flex; gap: 9px; align-items: center; margin: 10px 0; }
+  .doing { color: var(--text); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; font-size: 14px; }
+  dt { color: var(--muted); } dd { margin: 0; text-align: right; }
+  .cwd { margin-top: 8px; font-size: 12px; color: var(--muted); word-break: break-all; }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .none { color: var(--muted); padding: 8px 6px; }
+  .legend { padding: 10px 16px; border-top: 3px solid var(--out); box-shadow: inset 0 3px 0 #4d3f8f; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .insp-arch { font-size: 14px; color: hsl(var(--hue),90%,78%); font-weight: 700; text-shadow: 1px 1px 0 var(--out); }
+  .char-card { margin-top: 10px; padding: 8px 10px; background: rgba(10,8,30,.35); border: 2px solid rgba(0,0,0,.35); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+  .char-card .bio { color: var(--text); font-size: 14px; }
+  .likes { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0 6px; }
+  .likes span { font-size: 12px; padding: 1px 6px; background: hsla(var(--hue),70%,55%,.25); color: hsl(var(--hue),90%,85%); box-shadow: 0 0 0 2px var(--out); }
+  .quote { color: #fff6e0; font-size: 14px; }
+  .quirk { color: var(--muted); }
+  .rel { margin-top: 6px; font-size: 14px; color: var(--muted); }
+  .rel a { color: var(--cyan); cursor: pointer; margin-right: 6px; text-decoration: none; }
+  .rel a:hover { text-decoration: underline; }
+  .cmd-hint { margin-top: 10px; font-size: 13px; padding: 6px 9px; background: rgba(125,255,154,.12); color: #c9ffd5; border: 2px dashed rgba(125,255,154,.55); }
+  .cmd-hint.busy { background: rgba(255,107,107,.12); color: #ffd0d0; border-color: rgba(255,107,107,.55); }
+  .bot.worker { padding-left: 28px; background: rgba(255,201,60,.06); }
+  .bot.worker img { width: 22px; height: 33px; }
+  .chatlog { padding: 8px 12px 6px; }
+  .chatlog h4 { margin: 2px 0 8px; font: 700 13px var(--silk); color: #fff6e0; text-shadow: 1px 1px 0 var(--out); }
+  .msg { font-size: 14px; padding: 5px 0 6px; border-top: 2px solid rgba(0,0,0,.22); }
+  .msg:first-of-type { border-top: 0; }
+  .msg .who { font-weight: 700; text-shadow: 1px 1px 0 var(--out); } .msg .to { color: #dfe4ff; font-weight: 700; } .msg .arrow { color: var(--muted); }
+  .msg .txt { color: #eef0ff; margin-top: 1px; }
+  .msg .tag { font: 700 9px var(--silk); text-transform: uppercase; padding: 1px 4px; background: rgba(189,147,249,.3); color: #ecdfff; box-shadow: 0 0 0 1px var(--out); }
+  .msg.k-ask .txt { color: #ffd59a; } .msg.k-report .txt { color: #b5ffcf; } .msg.k-delegate .txt { color: #e3d4ff; } .msg.k-message .txt { color: #b8e6ff; }
+  @media (max-width: 860px) { body { grid-template-columns: 1fr 0; } aside { display: none; } .stat span { display: none; } }
+</style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><svg class="logo" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="7" y="0" width="2" height="3" fill="#ffd84a"/><rect x="2" y="3" width="12" height="9" fill="#9fb4d8"/><rect x="3" y="5" width="10" height="4" fill="#141a28"/><rect x="4" y="6" width="2" height="2" fill="#62e6ff"/><rect x="10" y="6" width="2" height="2" fill="#62e6ff"/><rect x="5" y="12" width="6" height="3" fill="#6f84a8"/></svg>ROBOT OFFICE</div>
+    <span id="conn" class="conn"><span id="conn-label">connecting…</span></span>
+    <div class="stats">
+      <div class="stat working win"><b id="stat-working">0</b><span>working</span></div>
+      <div class="stat waiting win"><b id="stat-waiting">0</b><span>need you</span></div>
+      <div class="stat win"><b id="stat-idle">0</b><span>on break</span></div>
+      <button class="tbtn win" id="fit-btn" title="Fit office to screen (F)">Fit</button>
+      <button class="tbtn win" id="toggle-panel" title="Toggle side panel">☰</button>
+    </div>
+  </header>
+  <main>
+    <canvas id="view"></canvas>
+    <div class="hint win">scroll to zoom · drag to pan · click a robot, then click the map to send it there · Esc to deselect</div>
+    <div id="empty" hidden><div class="card win">
+      <h2>The office is quiet 🤖</h2>
+      <p>No Claude Code sessions in the last 30 minutes. Start <code>claude</code> in any project and a robot will clock in at that project's pod.</p>
+      <button class="tbtn win" id="demo-btn">Watch a demo shift</button>
+    </div></div>
+  </main>
+  <aside>
+    <h3>On the floor</h3>
+    <div id="panel-body"></div>
+    <div class="legend"><span>✎ editing</span><span>&gt;_ shell</span><span>👁 reading</span><span>🌐 web</span><span>👷 workers (sub-agents)</span><span>💭 thinking</span></div>
+  </aside>
+  <script src="world.js"></script>
+  <script src="characters.js"></script>
+  <script src="robots.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

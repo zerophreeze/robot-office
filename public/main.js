@@ -1,0 +1,497 @@
+'use strict';
+// ============================================================================
+//  MAIN — data feed, game loop, camera, overlay text and HUD
+// ============================================================================
+const view = document.getElementById('view');
+const ctx = view.getContext('2d');
+const [world, wg] = makeCanvas(WPX * RES, HPX * RES);
+const robots = new Map();
+const DEMO = new URLSearchParams(location.search).has('demo');
+let selectedId = null, hoverId = null, connected = false, lastData = null;
+
+// ---------------- camera ----------------
+const cam = { zoom: 1, px: 0, py: 0, tz: 1, tpx: 0, tpy: 0, s: 1, ox: 0, oy: 0, w: 0, h: 0, dpr: 1 };
+// "Fit" fills the view edge to edge (cover); if the screen's shape is very different, crop at most 20%
+const fitScale = () => { const contain = Math.min(cam.w / WPX, cam.h / HPX), cover = Math.max(cam.w / WPX, cam.h / HPX); return Math.min(cover, contain * 1.25); };
+// keep the office covering the view: you can pan to see the edges, never into the void
+function clampPan(s, px, py) { const ex = Math.max(0, (WPX * s - cam.w) / 2), ey = Math.max(0, (HPX * s - cam.h) / 2); return [Math.max(-ex, Math.min(ex, px)), Math.max(-ey, Math.min(ey, py))]; }
+// camera targets: input sets targets, the frame loop eases toward them (smooth zoom / pan / focus)
+function camTarget(z, wx, wy, sx, sy) { const st = fitScale() * z; cam.tz = z; [cam.tpx, cam.tpy] = clampPan(st, sx - wx * st - (cam.w - WPX * st) / 2, sy - wy * st - (cam.h - HPX * st) / 2); }
+function camReset() { cam.tz = 1; cam.tpx = 0; cam.tpy = 0; }
+function easeCam(dt) { const k = 1 - Math.exp(-dt * 10); cam.zoom += (cam.tz - cam.zoom) * k; cam.px += (cam.tpx - cam.px) * k; cam.py += (cam.tpy - cam.py) * k; if (Math.abs(cam.tz - cam.zoom) < 1e-4) cam.zoom = cam.tz; }
+function resize() {
+  const r = view.getBoundingClientRect(); cam.dpr = window.devicePixelRatio || 1; cam.w = r.width; cam.h = r.height;
+  view.width = Math.round(r.width * cam.dpr); view.height = Math.round(r.height * cam.dpr);
+}
+function updateCam() {
+  cam.s = fitScale() * cam.zoom;
+  [cam.px, cam.py] = clampPan(cam.s, cam.px, cam.py); [cam.tpx, cam.tpy] = clampPan(fitScale() * cam.tz, cam.tpx, cam.tpy);
+  cam.ox = (cam.w - WPX * cam.s) / 2 + cam.px; cam.oy = (cam.h - HPX * cam.s) / 2 + cam.py;
+}
+const toScreen = (x, y) => [cam.ox + x * cam.s, cam.oy + y * cam.s];
+const toWorld = (x, y) => [(x - cam.ox) / cam.s, (y - cam.oy) / cam.s];
+window.addEventListener('resize', resize); resize();
+
+let drag = null, mouseWorld = null;
+const markers = []; // click feedback: {x, y, ok, until}
+view.addEventListener('mousedown', (e) => { drag = { x: e.clientX, y: e.clientY, px: cam.px, py: cam.py, moved: false }; });
+window.addEventListener('mouseup', (e) => {
+  if (drag && !drag.moved && e.target === view) handleClick(e);
+  drag = null;
+});
+function handleClick(e) {
+  const r = robotAt(e);
+  if (r) { selectedId = r.id === selectedId ? null : r.id; renderPanel(true); return; }
+  const sel = robots.get(selectedId);
+  const rect = view.getBoundingClientRect(); const [wx, wy] = toWorld(e.clientX - rect.left, e.clientY - rect.top);
+  const tx = Math.floor(wx / TS), ty = Math.floor(wy / TS);
+  if (!sel || wx < 0 || wy < 0 || wx >= WPX || wy >= HPX) { selectedId = null; renderPanel(true); return; }
+  const t = performance.now() / 1000;
+  const res = sel.command(tx, ty, t);
+  markers.push({ x: tx * TS + 8, y: ty * TS + 8, ok: res === 'ok' || res === 'spot', until: t + (res === 'busy' || res === 'blocked' ? 0.9 : 1.6), born: t });
+  renderPanel(true);
+}
+view.addEventListener('mousemove', (e) => {
+  if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; if (drag.moved) { cam.px = cam.tpx = drag.px + dx; cam.py = cam.tpy = drag.py + dy; cam.zoom = cam.tz; } }
+  const rect = view.getBoundingClientRect(); mouseWorld = toWorld(e.clientX - rect.left, e.clientY - rect.top);
+  const r = robotAt(e); hoverId = r ? r.id : null;
+  const sel = robots.get(selectedId);
+  view.style.cursor = drag?.moved ? 'grabbing' : r ? 'pointer' : sel ? (sel.busy ? 'not-allowed' : 'crosshair') : 'grab';
+});
+view.addEventListener('mouseleave', () => { mouseWorld = null; hoverId = null; });
+view.addEventListener('wheel', (e) => {
+  e.preventDefault(); const rect = view.getBoundingClientRect(); const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  // anchor on the point under the cursor, measured against where the camera is heading
+  const st = fitScale() * cam.tz, ox = (cam.w - WPX * st) / 2 + cam.tpx, oy = (cam.h - HPX * st) / 2 + cam.tpy;
+  const wx = (mx - ox) / st, wy = (my - oy) / st; const nz = Math.max(0.6, Math.min(5, cam.tz * Math.exp(-e.deltaY * 0.0018)));
+  camTarget(nz, wx, wy, mx, my);
+}, { passive: false });
+view.addEventListener('dblclick', (e) => { if (!robotAt(e) && !selectedId) camReset(); });
+function robotAt(e) {
+  const rect = view.getBoundingClientRect(); const [wx, wy] = toWorld(e.clientX - rect.left, e.clientY - rect.top);
+  let best = null, bd = 1e9;
+  for (const r of robots.values()) { if (r.alpha < 0.5) continue; if (wx > r.x - 9 && wx < r.x + 9 && wy > r.y - 36 && wy < r.y + 2) { const d = Math.abs(wy - r.y); if (d < bd) { bd = d; best = r; } } }
+  return best;
+}
+function focusRobot(id) {
+  const r = robots.get(id); if (!r) return; selectedId = id;
+  camTarget(Math.max(cam.tz, 2), r.x, r.y - 16, cam.w / 2, cam.h / 2);
+  renderPanel(true);
+}
+
+// ---------------- data feed ----------------
+const seenEvents = new Set();
+function applySessions(list) {
+  lastData = list; const t = performance.now() / 1000; const ids = new Set();
+  const upsert = (s) => {
+    ids.add(s.id);
+    const r = robots.get(s.id);
+    if (r) { if (r.gone && !r.dead) r.gone = false; r.setSession(s, t); }
+    else robots.set(s.id, new Robot(s, t));
+  };
+  for (const s of list) {
+    upsert(s);
+    for (const w of s.workers || []) {
+      upsert({ id: `${s.id}:${w.key}`, isWorker: true, parentId: s.id, agentId: w.agentId, agentType: w.type, project: s.project, projectKey: s.projectKey, cwd: s.cwd, branch: s.branch,
+        title: w.description, status: w.status, tool: w.tool, detail: w.detail, toolCount: w.toolCount, async: w.async, lastActivity: s.lastActivity });
+    }
+  }
+  for (const r of robots.values()) if (!ids.has(r.id)) r.gone = true;
+  for (const s of list) for (const e of s.events || []) { if (seenEvents.has(e.seq)) continue; seenEvents.add(e.seq); handleEvent(s, e, t); }
+  renderPanel();
+}
+// session-driven talk: delegations, reports, agent messages, questions, Claude speaking
+function handleEvent(s, e, t) {
+  const wid = (k) => `${s.id}:${k}`;
+  const speaker = e.fromWorker ? robots.get(wid(e.fromWorker)) : robots.get(e.from || s.id);
+  const byAgent = (aid) => [...robots.values()].find((r) => r.isWorker && r.parentId === s.id && r.sess.agentId === aid);
+  switch (e.kind) {
+    case 'delegate': {
+      const w = robots.get(wid(e.toWorker));
+      if (!speaker) return;
+      speaker.say(`${w ? '@' + w.name + ' ' : ''}${e.text}`, t, { to: w ? w.id : null, kind: 'delegate' });
+      if (w) later(1.8, (tt) => w.say(lineFor(w, 'ack'), tt, { to: speaker.id, kind: 'delegate' }));
+      break;
+    }
+    case 'report': {
+      const w = speaker;
+      if (w && w.isWorker) { w.reportText = e.text; if (w.state === 'act' && w.activity === 'report' && !w.reportSaid) w.say(`Done: ${e.text}`, t, { to: w.parentId, kind: 'report' }); }
+      else { const p = robots.get(s.id); if (p) p.say(`📋 ${e.text}`, t, { kind: 'report' }); }
+      break;
+    }
+    case 'message': {
+      if (!speaker) return;
+      const target = byAgent(e.toAgent) || (speaker.isWorker ? robots.get(s.id) : null);
+      speaker.say(`→ ${target ? target.name : (e.toAgent || 'team')}: ${e.text}`, t, { to: target ? target.id : null, kind: 'message' });
+      if (target) later(2, (tt) => target.say(pick(['Got it!', 'Roger.', 'On it.', 'Copy that.', lineFor(target, 'ack')]), tt, { to: speaker.id, kind: 'message' }));
+      break;
+    }
+    case 'ask': if (speaker) speaker.say(`❓ ${e.text}`, t, { to: 'user', kind: 'ask' }); break;
+    case 'say': if (speaker) speaker.say(e.text, t, { kind: 'say' }); break;
+  }
+}
+function connect() {
+  if (DEMO) { connected = true; startDemo(); return; }
+  const es = new EventSource('/events');
+  es.onopen = () => { connected = true; renderTop(); };
+  es.onerror = () => { connected = false; renderTop(); };
+  es.onmessage = (e) => { try { const d = JSON.parse(e.data); applySessions(d.sessions); } catch (err) { console.error(err); } };
+}
+
+// ---------------- demo mode ----------------
+function startDemo() {
+  const projects = [['web-dashboard', 3], ['api-server', 2], ['ios-app', 1], ['ml-pipeline', 2], ['infra', 1]];
+  const tools = [['Edit', 'App.tsx'], ['Read', 'routes.ts'], ['Bash', 'npm test'], ['Grep', 'useEffect'], ['Write', 'schema.sql'], ['WebFetch', 'docs.python.org'], ['Agent', 'Explore codebase'], ['_thinking', null], ['_writing', null], ['TodoWrite', 'updating todos'], ['Glob', '**/*.swift']];
+  const titles = ['Fix login redirect loop', 'Add pagination to orders API', 'Refactor settings screen', 'Tune training data loader', 'Terraform VPC cleanup', 'Write e2e tests', 'Dark mode polish', 'Speed up CI cache', 'Migrate to Postgres 17'];
+  const tasks = [['Explore', 'Map the auth module'], ['general-purpose', 'Write unit tests for the parser'], ['code-reviewer', 'Review the diff for bugs'], ['Explore', 'Find all API call sites'], ['Plan', 'Draft a migration plan'], ['general-purpose', 'Profile the slow endpoint']];
+  const says = ['I’ll start by reading the failing test.', 'Found it — the token refresh races the redirect.', 'Running the suite again to confirm.', 'Let me split this into two smaller changes.', 'That should fix the flaky build.'];
+  const reports = ['Auth flow mapped, 3 entry points.', 'Added 14 tests, all green.', 'Found 2 bugs, details in the summary.', 'Found 23 call sites across 9 files.', 'Plan ready: 4 steps, no downtime.', 'Endpoint is N+1 querying users.'];
+  const sess = []; let n = 0, seq = 1e6;
+  for (const [p, c] of projects) for (let i = 0; i < c; i++) sess.push({ id: 'demo-' + p + '-' + i, project: p, projectKey: '-demo-' + p, cwd: '~/code/' + p, branch: pick(['main', 'feat/' + p.split('-')[0], 'fix/bug-' + (100 + n)]), title: titles[n++ % titles.length], status: Math.random() < 0.5 ? 'working' : 'idle', tool: null, detail: null, subagents: 0, workers: [], events: [], turns: 3 + n, toolCount: 20 + n * 7, live: true, lastActivity: Date.now(), _next: rnd(4, 16), _tnext: 0, _wk: 0 });
+  let last = performance.now() / 1000;
+  setInterval(() => {
+    const now = performance.now() / 1000, dt = now - last; last = now;
+    for (const s of sess) {
+      s._next -= dt; s._tnext -= dt; s.events = s.events.filter((e) => Date.now() - e.ts < 30000);
+      if (s._next <= 0) {
+        if (s.status === 'idle') { s.status = 'working'; s._next = rnd(25, 50); s.turns++; }
+        else if (s.status === 'working' && Math.random() < 0.15) { s.status = 'waiting'; s._next = rnd(4, 8); s.events.push({ seq: ++seq, ts: Date.now(), kind: 'ask', from: s.id, to: 'user', text: pick(['Should I also update the docs?', 'OK to run the migration on staging?', 'Which approach do you prefer?']) }); }
+        else if (!s.workers.some((w) => w.status !== 'done')) { s.status = 'idle'; s._next = rnd(35, 90); s.tool = null; s.detail = null; }
+        else s._next = 5;
+      }
+      if (s.status === 'working' && s._tnext <= 0) {
+        const [tl, d] = pick(tools); s.tool = tl; s.detail = d; s._tnext = rnd(3, 6); s.toolCount++; s.lastActivity = Date.now();
+        if (tl === 'Agent' && s.workers.filter((w) => w.status !== 'done').length < 3) {
+          const k = 'w' + (++s._wk) + '-' + s.id; const [type, desc] = pick(tasks); const ri = (Math.random() * 6) | 0;
+          s.workers.push({ key: k, agentId: 'ag' + k, type, description: desc, status: 'working', tool: '_thinking', detail: null, toolCount: 0, _end: now + rnd(25, 50), _report: reports[ri] });
+          s.events.push({ seq: ++seq, ts: Date.now(), kind: 'delegate', from: s.id, toWorker: k, text: desc });
+        } else if (Math.random() < 0.25) s.events.push({ seq: ++seq, ts: Date.now(), kind: 'say', from: s.id, text: pick(says) });
+      }
+      for (const w of s.workers) {
+        if (w.status === 'working' && now > w._end) { w.status = 'done'; w._gone = now + 30; s.events.push({ seq: ++seq, ts: Date.now(), kind: 'report', fromWorker: w.key, to: s.id, text: w._report }); }
+        else if (w.status === 'working') { const [tl, d] = pick(tools.filter((x) => x[0] !== 'Agent')); w.tool = tl; w.detail = d; }
+      }
+      s.workers = s.workers.filter((w) => !(w._gone && now > w._gone));
+    }
+    applySessions(sess.map((s) => ({ ...s, workers: s.workers.map((w) => ({ ...w })), events: s.events.slice() })));
+  }, 1000);
+}
+
+// ---------------- render loop ----------------
+let lastT = performance.now() / 1000;
+function frame() {
+  window.__frames = (window.__frames || 0) + 1;
+  const t = performance.now() / 1000; const dt = Math.min(0.05, t - lastT); lastT = t;
+  runScheduled(t);
+  for (const r of robots.values()) r.update(dt, t);
+  updateChatter([...robots.values()], t);
+  for (const [id, r] of robots) if (r.dead) { if (r.spot && r.spot.occupant === r) r.spot.occupant = null; releaseDesk(r); robots.delete(id); renderPanel(true); }
+  syncProps([...robots.values()]); updateParticles(dt);
+  for (const d of desks.concat(laptops)) if (!d.occupant) d.screen = 'off'; else if (d.occupant.state !== 'work') d.screen = 'idle';
+
+  // --- world ---
+  wg.setTransform(RES, 0, 0, RES, 0, 0); wg.imageSmoothingEnabled = false;
+  wg.drawImage(bgCanvas, 0, 0, WPX, HPX);
+  for (const w of wallDecor) w.draw(wg, t, dt);
+  const list = objects.map((o) => o);
+  for (const r of robots.values()) {
+    list.push({ sortY: r.y, draw: (g) => { if (r.id === selectedId || r.id === hoverId) ring(g, r, t); drawRobotShadow(g, r, t); drawRobotOutlined(g, r, t); } });
+  }
+  list.sort((a, b) => a.sortY - b.sortY);
+  for (const o of list) o.draw(wg, t, dt);
+  for (const p of particles) {
+    if (p.kind === 'px') { wg.globalAlpha = 1 - p.age / p.life; R(wg, p.x, p.y, p.size, p.size, p.color); }
+    else if (p.kind === 'dust') { const k = p.age / p.life; wg.globalAlpha = 0.55 * (1 - k); RR(wg, p.x - 1 - k * 2, p.y - 1 - k * 2, 2 + k * 4, 2 + k * 3, 2, '#e9e2d4'); }
+  }
+  wg.globalAlpha = 1;
+  if (skyColors().night) { wg.fillStyle = 'rgba(18,20,70,0.3)'; wg.fillRect(0, 0, WPX, HPX); }
+  drawLights(wg, t);
+
+  // --- screen ---
+  easeCam(dt); updateCam();
+  ctx.setTransform(cam.dpr, 0, 0, cam.dpr, 0, 0);
+  ctx.fillStyle = '#0b0e1a'; ctx.fillRect(0, 0, cam.w, cam.h);
+  // crisp pixels when magnifying; smooth filtering when the 2x world is shown smaller than 1:1
+  // nearest-neighbour when zoomed in (crisp pixels); cheap bilinear for in-between scales; 'high' only for strong downscales (it's ~10x slower)
+  const kScale = cam.s * cam.dpr / RES;
+  ctx.imageSmoothingEnabled = kScale < 1.6 && Math.abs(kScale - Math.round(kScale)) > 0.04; ctx.imageSmoothingQuality = kScale < 0.6 ? 'high' : 'low';
+  ctx.drawImage(world, cam.ox, cam.oy, WPX * cam.s, HPX * cam.s);
+  drawOverlay(t);
+  requestAnimationFrame(frame);
+}
+function ring(g, r, t) { // chunky selection marker: pulsing pixel ellipse + bouncing arrow
+  const sel = r.id === selectedId, c = sel ? '#62e6ff' : '#ffffff', p = Math.sin(t * 5);
+  g.globalAlpha = 0.75 + 0.25 * p; const rx = 11 + (sel ? p * 0.6 : 0);
+  for (let a = 0; a < 40; a++) { const ang = (a / 40) * Math.PI * 2; R(g, Math.round(r.x + Math.cos(ang) * rx), Math.round(r.y + Math.sin(ang) * 4), 1, 1, c); }
+  g.globalAlpha = 1;
+}
+
+// ---------------- overlay (crisp text, 90s RPG UI) ----------------
+const ROOM_LABELS = { work: [5.5, 13.65], game: [31, 8.65], billiard: [28, 16.65], charge: [27, 24.65], pantry: [3.5, 24.65], lounge: [11, 24.65], meeting: [18, 24.65] };
+const PIX = "'Pixelify Sans', ui-monospace, Menlo, monospace", SILK = "'Silkscreen', 'Pixelify Sans', ui-monospace, monospace";
+document.fonts && ['400 16px "Pixelify Sans"', '600 16px "Pixelify Sans"', '400 16px "Silkscreen"', '700 16px "Silkscreen"'].forEach((f) => document.fonts.load(f).catch(() => {}));
+function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function wrapText(c, text, maxW, maxLines) {
+  const words = String(text).split(/\s+/); const lines = []; let cur = '';
+  for (const w of words) { const tryL = cur ? cur + ' ' + w : w; if (c.measureText(tryL).width <= maxW || !cur) cur = tryL; else { lines.push(cur); cur = w; } }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = fitText(c, lines[maxLines - 1] + '…', maxW); }
+  return lines.map((l) => fitText(c, l, maxW));
+}
+function fitText(c, text, maxW) { if (c.measureText(text).width <= maxW) return text; let s = text; while (s.length > 1 && c.measureText(s + '…').width > maxW) s = s.slice(0, -1); return s + '…'; }
+const PRETTY = { _thinking: 'thinking…', _writing: 'replying…' };
+// rectangle with pixel-notched corners
+function notch(c, x, y, w, h, n) {
+  x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+  c.beginPath(); c.moveTo(x + n, y); c.lineTo(x + w - n, y); c.lineTo(x + w - n, y + n); c.lineTo(x + w, y + n); c.lineTo(x + w, y + h - n); c.lineTo(x + w - n, y + h - n); c.lineTo(x + w - n, y + h);
+  c.lineTo(x + n, y + h); c.lineTo(x + n, y + h - n); c.lineTo(x, y + h - n); c.lineTo(x, y + n); c.lineTo(x + n, y + n); c.closePath();
+}
+// SNES-style window: dark outer line, light inner bevel, flat or gradient fill
+function pixBox(c, x, y, w, h, o = {}) {
+  const u = o.u || 2, bg = o.bg || '#1d2554', bd = o.border || '#e8ecff';
+  c.fillStyle = 'rgba(10,6,20,0.35)'; notch(c, x - 2 * u + u, y - 2 * u + u * 1.5, w + 4 * u, h + 4 * u, 2 * u); c.fill();
+  c.fillStyle = OUT; notch(c, x - 2 * u, y - 2 * u, w + 4 * u, h + 4 * u, 2 * u); c.fill();
+  c.fillStyle = bd; notch(c, x - u, y - u, w + 2 * u, h + 2 * u, u); c.fill();
+  if (o.grad) { const gr = c.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, o.grad[0]); gr.addColorStop(1, o.grad[1]); c.fillStyle = gr; } else c.fillStyle = bg;
+  c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  if (o.shine) { c.fillStyle = o.shine; c.fillRect(Math.round(x), Math.round(y), Math.round(w), u); }
+}
+// stair-stepped pixel tail pointing down to (tx, ty)
+function pixTail(c, tx, ty, u, bg, bd) {
+  const steps = [[3, 0], [2, 1], [1, 2]];
+  for (const [hw, i] of steps) { c.fillStyle = OUT; c.fillRect(Math.round(tx - (hw + 1) * u), Math.round(ty + i * u - u), (hw * 2 + 2) * u, u * 2); }
+  c.fillStyle = OUT; c.fillRect(Math.round(tx - u), Math.round(ty + 2 * u), 2 * u, 2 * u);
+  for (const [hw, i] of steps) { c.fillStyle = i === 0 ? bg : bd; c.fillRect(Math.round(tx - hw * u), Math.round(ty + i * u - u), hw * 2 * u, u); }
+  c.fillStyle = bg; c.fillRect(Math.round(tx - 2 * u), Math.round(ty - u), 4 * u, u);
+}
+function outlinedText(c, text, x, y, fill, stroke = OUT, lw = 3) { c.lineJoin = 'round'; c.lineWidth = lw; c.strokeStyle = stroke; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y); }
+
+function drawOverlay(t) {
+  const s = cam.s; const c = ctx; const u = s > 2.4 ? 3 : 2;
+  c.textBaseline = 'middle'; c.textAlign = 'center';
+  // room titles (outlined pixel text, like map names in an RPG)
+  const rf = Math.round(Math.max(10, Math.min(18, 6.5 * s)));
+  c.font = `700 ${rf}px ${SILK}`;
+  for (const [id, [x, y]] of Object.entries(ROOM_LABELS)) { const [sx, sy] = toScreen(x * TS, y * TS); c.globalAlpha = 0.85; outlinedText(c, ROOMS[id].name.toUpperCase(), sx, sy, '#fff6e0', OUT, Math.max(3, rf / 4)); c.globalAlpha = 1; }
+  // neon wall labels
+  for (const w of wallDecor) if (w.label) {
+    const L = w.label; const [sx, sy] = toScreen(L.x, L.y); c.font = `700 ${Math.round(Math.max(7, L.size * s))}px ${SILK}`;
+    const flick = L.glow ? 0.85 + 0.15 * Math.sin(t * 9 + Math.sin(t * 23)) : 1;
+    c.globalAlpha = flick; c.shadowColor = L.color; c.shadowBlur = L.glow ? 10 : 0; c.fillStyle = L.color; c.fillText(L.text, sx, sy); c.shadowBlur = 0; c.globalAlpha = 1;
+  }
+  // pod nameplates
+  const pf = Math.round(Math.max(10, Math.min(15, 6 * s)));
+  c.font = `600 ${pf}px ${PIX}`;
+  for (const pod of pods) {
+    const [sx, sy] = toScreen(pod.x * TS + 64, (pod.y + 2) * TS + 5);
+    if (!pod.project) { c.globalAlpha = 0.35; outlinedText(c, 'open pod', sx, sy, '#e8ecf5', OUT, 3); c.globalAlpha = 1; continue; }
+    const label = fitText(c, pod.label, 60 * s + 40); const w = c.measureText(label).width + pf * 2, h = pf * 1.35;
+    pixBox(c, sx - w / 2, sy - h / 2, w, h, { u, grad: ['#8a5634', '#6b4026'], border: '#d9a46c', shine: 'rgba(255,220,170,0.35)' });
+    c.fillStyle = `hsl(${pod.hue},85%,62%)`; c.fillRect(Math.round(sx - w / 2 + pf * 0.45), Math.round(sy - pf * 0.25), Math.round(pf * 0.5), Math.round(pf * 0.5));
+    outlinedText(c, label, sx + pf * 0.3, sy + 1, '#fff6e0', '#3a2213', 3);
+  }
+  // status tags over working robots (blue RPG windows)
+  const bf = Math.round(Math.max(10, Math.min(14, 5.6 * s)));
+  c.font = `600 ${bf}px ${PIX}`;
+  for (const r of robots.values()) {
+    let text = null, color = '#ffffff';
+    const waiting = r.status === 'waiting' && r.state === 'work';
+    if (r.state === 'work' && (r.status === 'working' || r.status === 'waiting')) {
+      if (waiting) text = '? needs you';
+      else { const scr = toolScreen(r.sess.tool, r.status); const nm = PRETTY[r.sess.tool] || r.sess.tool || 'working'; text = `${TOOL_ICON[scr] || '•'} ${nm}${r.sess.detail && s > 1.6 ? ' · ' + r.sess.detail : ''}`; }
+    } else if (r.bubble) { text = r.bubble.text; color = r.bubble.color; }
+    if (!text) continue;
+    const stagger = r.desk && r.desk.pod && r.state === 'work' && (r.desk.x - r.desk.pod.x) % 4 === 2 ? 1 : 0;
+    const [sx, sy0] = toScreen(r.x, r.y - (r.sitting ? 36 : 42) - stagger * 10); const sy = sy0 - (waiting ? Math.abs(Math.sin(t * 4)) * 4 : 0);
+    const maxW = r.state === 'work' ? Math.max(50, 60 * s) : 170;
+    const tx = fitText(c, text, maxW); const w = c.measureText(tx).width + bf * 0.9, h = bf * 1.25;
+    pixBox(c, sx - w / 2, sy - h - u * 3, w, h, waiting ? { u, bg: '#ffb347', border: '#fff1d0' } : { u, grad: ['#33449a', '#18225a'], border: '#dfe6ff' });
+    c.fillStyle = waiting ? '#3a2200' : color; c.fillText(tx, sx, sy - h / 2 - u * 3 + 1);
+  }
+  // ---- click-to-move feedback: hovered target tile + markers + pending destinations ----
+  const sel = robots.get(selectedId);
+  if (sel && mouseWorld && !hoverId && !(drag && drag.moved)) {
+    const [mx, my] = mouseWorld; const tx = Math.floor(mx / TS), ty = Math.floor(my / TS);
+    if (mx >= 0 && my >= 0 && mx < WPX && my < HPX) {
+      const tile = at(tx, ty); const spotHere = spots.find((p) => (!p.occupant || p.occupant === sel) && ((p.ax === tx && p.ay === ty) || Math.hypot(p.px / TS - (tx + 0.5), (p.py - 6) / TS - (ty + 0.5)) < 1.9));
+      const ok = !sel.busy && ((tile && !tile.solid) || spotHere);
+      const [sx, sy] = toScreen(tx * TS, ty * TS); const ts = TS * s, pulse = 0.7 + 0.3 * Math.sin(t * 6);
+      c.globalAlpha = pulse; c.fillStyle = ok ? 'rgba(125,255,154,0.18)' : 'rgba(255,107,107,0.16)'; c.fillRect(sx, sy, ts, ts);
+      c.fillStyle = ok ? '#7dff9a' : '#ff6b6b'; const k = Math.max(3, ts * 0.28), lw = Math.max(2, u);
+      for (const [cx, cy, dx, dy] of [[sx, sy, 1, 1], [sx + ts, sy, -1, 1], [sx, sy + ts, 1, -1], [sx + ts, sy + ts, -1, -1]]) { c.fillRect(dx > 0 ? cx : cx - k, dy > 0 ? cy : cy - lw, k, lw); c.fillRect(dx > 0 ? cx : cx - lw, dy > 0 ? cy : cy - k, lw, k); }
+      c.globalAlpha = 1;
+      const tip = sel.busy ? `${sel.name} is busy working` : ok ? (spotHere && spotHere.occupant !== sel ? `Send ${sel.name}: ${ACTIVITY_LABEL[spotHere.kind] || spotHere.kind}` : `Send ${sel.name} here`) : 'Can’t walk there';
+      c.font = `600 13px ${PIX}`; const tw = c.measureText(tip).width + 14;
+      pixBox(c, sx + ts / 2 - tw / 2, sy - 26, tw, 17, { u: 2, grad: ['#33449a', '#18225a'], border: ok ? '#9dffb4' : '#ff9a9a' });
+      c.fillStyle = '#fff'; c.fillText(tip, sx + ts / 2, sy - 17);
+    }
+  }
+  for (let i = markers.length - 1; i >= 0; i--) {
+    const m = markers[i]; if (t > m.until) { markers.splice(i, 1); continue; }
+    const k = (t - m.born) / (m.until - m.born); const [sx, sy] = toScreen(m.x, m.y + 4); const e = 1 - Math.pow(1 - k, 3);
+    c.globalAlpha = 1 - k; c.strokeStyle = m.ok ? '#7dff9a' : '#ff6b6b'; c.lineWidth = Math.max(2, u);
+    c.beginPath(); c.ellipse(sx, sy, (4 + e * 12) * s, (1.6 + e * 4.5) * s, 0, 0, 7); c.stroke();
+    if (!m.ok) { c.beginPath(); c.moveTo(sx - 5, sy - 9); c.lineTo(sx + 5, sy + 1); c.moveTo(sx + 5, sy - 9); c.lineTo(sx - 5, sy + 1); c.stroke(); }
+    c.globalAlpha = 1;
+  }
+  for (const r of robots.values()) if (r.cmdTarget) {
+    const [sx, sy] = toScreen(r.cmdTarget.x, r.cmdTarget.y); const b = Math.sin(t * 5) * 3, q = Math.max(2, u);
+    c.fillStyle = OUT; c.fillRect(sx - 4 * q, sy - 14 - b - q, 8 * q, q * 5); c.fillStyle = r.pal.accent;
+    for (let i = 0; i < 3; i++) c.fillRect(sx - (3 - i) * q, sy - 14 - b + i * q, (3 - i) * 2 * q, q);
+    c.globalAlpha = 0.5; c.beginPath(); c.ellipse(sx, sy, 5 * s * 0.6, 2 * s * 0.6, 0, 0, 7); c.fill(); c.globalAlpha = 1;
+  }
+
+  // ---- talk lines between speakers ----
+  const KIND_COL = { chat: '#c9d2ff', delegate: '#bd93f9', report: '#4cd98a', message: '#62c8ff', ask: '#ffb347', say: '#ffffff', busy: '#ff8a8a', move: '#c9d2ff', self: '#c9d2ff' };
+  for (const r of robots.values()) {
+    const sp = r.speech; if (!sp || !sp.to || sp.to === 'user') continue; const o = robots.get(sp.to); if (!o || o.alpha < 0.5) continue;
+    const [ax, ay] = toScreen(r.x, r.y - (r.sitting ? 22 : 26)), [bx, by] = toScreen(o.x, o.y - (o.sitting ? 22 : 26));
+    const mx = (ax + bx) / 2, my = Math.min(ay, by) - Math.max(18, Math.hypot(bx - ax, by - ay) * 0.25);
+    const col = KIND_COL[sp.kind] || '#fff'; const fade = Math.min(1, (sp.until - t) / 0.4, (t - sp.start) / 0.2);
+    const N = Math.max(8, Math.round(Math.hypot(bx - ax, by - ay) / 9)), q = Math.max(2, u);
+    for (let i = 0; i <= N; i++) { // dotted pixel arc with a travelling highlight
+      const v = i / N, x = (1 - v) * (1 - v) * ax + 2 * (1 - v) * v * mx + v * v * bx, y = (1 - v) * (1 - v) * ay + 2 * (1 - v) * v * my + v * v * by;
+      const hot = Math.abs(((t * 0.8) % 1) - v) < 0.08;
+      c.globalAlpha = fade * (hot ? 1 : 0.55); c.fillStyle = OUT; c.fillRect(Math.round(x - q), Math.round(y - q), q * 2 + 2, q * 2 + 2);
+      c.fillStyle = hot ? '#ffffff' : col; c.fillRect(Math.round(x - q + 1), Math.round(y - q + 1), q * 2, q * 2);
+    }
+    c.globalAlpha = 1;
+  }
+
+  // ---- speech bubbles: RPG dialogue boxes ----
+  const SPEECH_STYLE = { chat: ['#fffdf6', '#2a2030', '#c9c2e8'], self: ['#fffdf6', '#2a2030', '#c9c2e8'], move: ['#fffdf6', '#2a2030', '#c9c2e8'], delegate: ['#f3ebff', '#2a1a4a', '#b993f9'], report: ['#eafff1', '#0f3320', '#5fd98f'], message: ['#e8f7ff', '#0e2a3d', '#6ec8ff'], ask: ['#fff3df', '#3a2200', '#ffb347'], say: ['#ffffff', '#1a1e2e', '#9aa2ff'], busy: ['#ffe8e8', '#4a1010', '#ff8a8a'] };
+  const sfz = Math.round(Math.max(12, Math.min(16, 6.4 * s))); c.font = `500 ${sfz}px ${PIX}`;
+  const speakers = [...robots.values()].filter((r) => r.speech && r.alpha > 0.5).sort((a, b) => a.y - b.y);
+  for (const r of speakers) {
+    const sp = r.speech; const [bg, fg, bd] = SPEECH_STYLE[sp.kind] || SPEECH_STYLE.chat;
+    const hasStatus = (r.state === 'work' && (r.status === 'working' || r.status === 'waiting')) || r.bubble;
+    const lift = hasStatus ? bf * 1.25 + u * 6 : 0;
+    const [sx, sy0] = toScreen(r.x, r.y - (r.sitting ? 36 : 42)); const sy = sy0 - lift - u * 4;
+    const prefix = sp.kind === 'say' ? '💬 ' : sp.kind === 'delegate' ? '📋 ' : '';
+    const full = prefix + sp.text, typed = Math.min(full.length, Math.floor((t - sp.start) * 45) + 1); // typewriter reveal
+    const lines = wrapText(c, full, 210, 3); const lh = Math.round(sfz * 1.2);
+    let left = typed; const shown = lines.map((l) => { const part = l.slice(0, Math.max(0, left)); left -= l.length + 1; return part; });
+    const w = Math.max(...lines.map((l) => c.measureText(l).width)) + 14, h = lines.length * lh + 8;
+    const pop = Math.min(1, (t - sp.start) / 0.18), fade = Math.min(1, (sp.until - t) / 0.35); const k = 0.6 + 0.4 * (1 - Math.pow(1 - pop, 3)) + Math.sin(pop * Math.PI) * 0.06;
+    const bx = Math.max(w / 2 + 10, Math.min(cam.w - w / 2 - 10, sx)), by = Math.max(h + 12, sy); const tx = Math.max(-w / 2 + 12, Math.min(w / 2 - 12, sx - bx));
+    c.save(); c.globalAlpha = fade; c.translate(bx, by); c.scale(k, k);
+    pixBox(c, -w / 2, -h, w, h, { u, bg, border: bd });
+    pixTail(c, tx, u, u, bg, bd);
+    c.textAlign = 'left'; c.fillStyle = fg; shown.forEach((l, i) => c.fillText(l, -w / 2 + 7, -h + 4 + lh * (i + 0.5) + 1));
+    if (typed >= full.length && Math.floor(t * 3) % 2 && sp.kind !== 'self') { c.fillStyle = bd; const ax = w / 2 - 6, ay = -5; c.fillRect(ax - 3, ay - 2, 6, 2); c.fillRect(ax - 2, ay, 4, 1); c.fillRect(ax - 1, ay + 1, 2, 1); }
+    c.textAlign = 'center'; c.restore();
+  }
+  // glyph particles
+  for (const p of particles) if (p.kind === 'glyph') {
+    const [sx, sy] = toScreen(p.x, p.y); const k = p.age / p.life; c.globalAlpha = Math.max(0, 1 - k * k);
+    const pop = Math.min(1, p.age / 0.15); c.font = `700 ${Math.round(Math.max(10, 5.5 * s * (p.size || 1)) * (0.6 + 0.4 * pop))}px ${PIX}`; outlinedText(c, p.ch, sx, sy, p.color, OUT, 3);
+  }
+  c.globalAlpha = 1;
+  // name plate on hover / select
+  for (const id of new Set([hoverId, selectedId])) {
+    const r = robots.get(id); if (!r) continue;
+    const [sx, sy] = toScreen(r.x, r.y + 4); const nf = Math.round(Math.max(11, Math.min(15, 5.6 * s))); c.font = `600 ${nf}px ${PIX}`;
+    const label = r.isWorker ? `👷 ${r.name} · ${r.sess.agentType || 'worker'}` : `${r.name} · ${r.char.arch.title}`; const w = c.measureText(label).width + 12, h = nf * 1.3;
+    pixBox(c, sx - w / 2, sy + u * 2, w, h, { u, grad: ['#33449a', '#18225a'], border: id === selectedId ? '#7ff0ff' : '#dfe6ff' });
+    c.fillStyle = '#fff'; c.fillText(label, sx, sy + u * 2 + h / 2 + 1);
+  }
+}
+
+// ---------------- HUD / side panel ----------------
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const ago = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)}m ago` : `${Math.floor(s / 3600)}h ago`; };
+const portraits = new Map();
+function portrait(r) {
+  if (portraits.has(r.id)) return portraits.get(r.id);
+  const [c, g] = makeCanvas(26 * RES, 40 * RES); g.scale(RES, RES);
+  drawRobot(g, { ...r, id: r.id, pal: r.pal, variant: r.variant, x: 13, y: 39, face: 'down', sitting: false, state: 'idle', moving: false, alpha: 1, status: 'idle', drones: [], carry: null, item: null, desk: null }, 0.5);
+  const url = withOutline(c).toDataURL(); portraits.set(r.id, url); return url;
+}
+function doingText(r) {
+  if (r.gone || (r.leaving && r.mode === 'leave')) return 'Clocking out';
+  const lap = r.desk?.laptop && r.state === 'work' ? `💻 ${ROOMS[r.desk.room]?.name} · ` : '';
+  if (r.isWorker) {
+    if (r.status === 'done') return r.state === 'act' && r.activity === 'report' ? 'Reporting back to ' + (robots.get(r.parentId)?.name || 'manager') : 'Finished — heading to report';
+    if (r.state !== 'work') return r.desk?.laptop ? `Grabbing a laptop seat · ${ROOMS[r.desk.room]?.name}` : 'Heading to a desk…';
+    if (r.status === 'waiting') return 'Waiting for input';
+    return lap + `${PRETTY[r.sess.tool] || r.sess.tool || 'Working'}${r.sess.detail ? ' — ' + r.sess.detail : ''}`;
+  }
+  if (r.status === 'waiting') return 'Waiting for your input';
+  if (r.status === 'working') {
+    if (r.state !== 'work') return r.desk?.laptop ? `Grabbing a laptop seat · ${ROOMS[r.desk.room]?.name}` : 'Heading to desk…';
+    const tool = PRETTY[r.sess.tool] || r.sess.tool || 'Working';
+    return lap + `${tool}${r.sess.detail ? ' — ' + r.sess.detail : ''}`;
+  }
+  if (r.state === 'work') return 'Wrapping up';
+  if (r.state === 'act' && r.activity) return ACTIVITY_LABEL[r.activity] || r.activity;
+  if (r.cmdTarget) return 'Walking where you sent it';
+  if (r.conv) return `Chatting with ${r.conv.partner.name}`;
+  if (r.state === 'walk' && r.spot) return `Walking → ${ROOMS[r.spot.room]?.name || 'somewhere'}`;
+  return 'Taking a break';
+}
+function renderTop() {
+  const all = [...robots.values()].filter((r) => !r.gone);
+  const n = (st) => all.filter((r) => r.status === st).length;
+  $('stat-working').textContent = n('working'); $('stat-waiting').textContent = n('waiting'); $('stat-idle').textContent = n('idle');
+  $('conn').className = 'conn ' + (connected ? 'on' : 'off'); $('conn-label').textContent = DEMO ? 'demo mode' : connected ? 'live' : 'reconnecting…';
+  $('empty').hidden = all.length > 0 || !connected;
+}
+let lastPanel = 0;
+function renderPanel(force) {
+  const now = performance.now(); if (!force && now - lastPanel < 400) return; lastPanel = now;
+  renderTop();
+  const groups = new Map();
+  for (const r of robots.values()) { const k = r.sess.projectKey; if (!groups.has(k)) groups.set(k, { name: r.sess.project, cwd: r.sess.cwd, hue: r.hue, list: [] }); groups.get(k).list.push(r); }
+  let html = '';
+  const sel = robots.get(selectedId);
+  if (sel) {
+    const s = sel.sess, ch = sel.char, parent = sel.isWorker ? robots.get(sel.parentId) : null;
+    const workers = [...robots.values()].filter((w) => w.parentId === sel.id);
+    html += `<section class="inspector win" style="--hue:${sel.hue}">
+      <div class="insp-head"><img src="${portrait(sel)}" alt=""><div><div class="insp-name">${esc(sel.name)}</div><div class="insp-arch">${sel.isWorker ? '👷 Worker · ' + esc(s.agentType || 'agent') : esc(ch.arch.title)}</div><div class="insp-proj">${esc(s.project)}${s.branch && s.branch !== 'HEAD' ? ` <span class="branch">⎇ ${esc(s.branch)}</span>` : ''}</div></div><button class="x" data-close>X</button></div>
+      <div class="char-card"><div class="bio">${esc(ch.arch.bio)}</div>
+        <div class="likes">${ch.likes.slice(0, 5).map((l) => `<span>${esc(LIKE_LABEL[l] || l)}</span>`).join('')}</div>
+        <div class="quote">“${esc(ch.catchphrase.replace('{other}', 'someone'))}” <span class="quirk">· ${esc(QUIRK_LABEL[ch.arch.quirk] || '')}</span></div></div>
+      ${s.title ? `<div class="insp-title">${sel.isWorker ? 'Task: ' : ''}“${esc(s.title)}”</div>` : ''}
+      ${parent ? `<div class="rel">Reports to <a data-id="${esc(parent.id)}">${esc(parent.name)}</a></div>` : ''}
+      ${workers.length ? `<div class="rel">Crew: ${workers.map((w) => `<a data-id="${esc(w.id)}">👷 ${esc(w.name)}</a>`).join(' ')}</div>` : ''}
+      <div class="insp-row"><span class="chip ${sel.status}">${sel.status}</span><span class="doing">${esc(doingText(sel))}</span></div>
+      <dl>${sel.isWorker ? '' : `<dt>Prompts</dt><dd>${s.turns ?? '–'}</dd>`}<dt>Tool calls</dt><dd>${s.toolCount ?? '–'}</dd>${sel.isWorker ? '' : `<dt>Last activity</dt><dd>${s.lastActivity ? ago(s.lastActivity) : '–'}</dd>`}<dt>${sel.isWorker ? 'Agent' : 'Session'}</dt><dd class="mono">${esc(String(sel.isWorker ? (s.agentId || '–') : s.id).slice(0, 10))}</dd></dl>
+      <div class="cmd-hint ${sel.busy ? 'busy' : ''}">${sel.busy ? (sel.isWorker ? '👷 Workers stick to their assignment — can’t be moved.' : '⛔ Busy working — can’t be moved right now.') : `🕹️ Click anywhere on the map to send ${esc(sel.name)} there (furniture = use it).`}</div>
+    </section>`;
+  }
+  for (const [k, gr] of [...groups].sort((a, b) => a[1].name.localeCompare(b[1].name))) {
+    const working = gr.list.filter((r) => r.status === 'working' || r.status === 'waiting').length;
+    html += `<section class="proj win" style="--hue:${gr.hue}"><header><span class="dot"></span><span class="pname" title="${esc(gr.cwd)}">${esc(gr.name)}</span><span class="pcount">${working}/${gr.list.length} busy</span></header>`;
+    const mains = gr.list.filter((r) => !r.isWorker).sort((a, b) => a.name.localeCompare(b.name));
+    const orphans = gr.list.filter((r) => r.isWorker && !robots.has(r.parentId));
+    const row = (r, worker) => `<button class="bot ${worker ? 'worker' : ''} ${r.id === selectedId ? 'sel' : ''}" data-id="${esc(r.id)}"><img src="${portrait(r)}" alt=""><span class="bmain"><span class="bname">${worker ? '↳ ' : ''}${esc(r.name)} <span class="btitle">${worker ? esc(r.sess.title || r.sess.agentType || '') : esc(r.char.arch.title)}</span></span><span class="bdoing">${esc(doingText(r))}</span></span><span class="chip ${r.gone ? 'idle' : r.status}">${r.gone ? 'bye' : r.status}</span></button>`;
+    for (const r of mains) { html += row(r, false); for (const w of gr.list.filter((x) => x.parentId === r.id)) html += row(w, true); }
+    for (const w of orphans) html += row(w, true);
+    html += `</section>`;
+  }
+  if (!groups.size) html += `<p class="none">No robots on the floor yet.</p>`;
+  if (chatLog.length) {
+    html += `<section class="chatlog win"><h4>Office chatter</h4>`;
+    for (const m of chatLog.slice(-30).reverse()) {
+      const sess = /^(delegate|report|message|ask|say)$/.test(m.kind);
+      html += `<div class="msg k-${m.kind}"><span class="who" style="color:hsl(${m.fromHue},80%,70%)">${m.worker ? '👷' : ''}${esc(m.from)}</span>${m.to ? ` <span class="arrow">→</span> <span class="to">${esc(m.to)}</span>` : ''}${sess ? ' <span class="tag">session</span>' : ''}<div class="txt">${esc(m.text)}</div></div>`;
+    }
+    html += `</section>`;
+  }
+  $('panel-body').innerHTML = html;
+}
+$('panel-body').addEventListener('click', (e) => {
+  if (e.target.closest('[data-close]')) { selectedId = null; renderPanel(true); return; }
+  const b = e.target.closest('.bot, .rel a'); if (b) focusRobot(b.dataset.id);
+});
+setInterval(() => renderPanel(true), 1000);
+$('demo-btn')?.addEventListener('click', () => { location.search = '?demo=1'; });
+$('fit-btn').addEventListener('click', camReset);
+$('toggle-panel').addEventListener('click', () => { document.body.classList.toggle('panel-hidden'); setTimeout(resize, 0); });
+window.addEventListener('keydown', (e) => { if (e.key === 'f') camReset(); if (e.key === 'Escape') { selectedId = null; renderPanel(true); } });
+
+connect();
+renderTop();
+requestAnimationFrame(frame);
