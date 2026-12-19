@@ -89,6 +89,10 @@ other when they pass, start conversations when they hang out near each other (or
 themselves now and then. Every line is listed in the **Office chatter** log in the side panel. Lines that come from a real
 session are tagged `session`.
 
+### Feelings
+
+Robots react to what really happens in their session. A failed step gets an annoyed frown and a "?!". Three failures in a row and the robot is stuck: worried face, sweat drop, a little rain cloud, scratching its head between keystrokes. When a step finally works after that, it jumps up with a 💡 ("Got it!!"). If you say no to a step it looks sad, if you interrupt it, it's startled, and when a turn that fought back finally finishes it wipes its brow ("Phew… that was a tough one"). Sub-agent workers have their own feelings too.
+
 ### Levels 1–10
 
 Each session's robots level up as the session does real work: XP comes from time spent actually working (2 per minute; idle time and time waiting on you earn nothing), steps taken (½ each), files changed (2 each) and workers started (5 each). Every level-up gets a little jump and a burst of sparks, and level 10 gets a full light show. Each level adds gear: bronze pip → silver bars → gold star → gold belt → red cape → gold shoulder pads → sparkles → glowing aura → halo and rainbow antenna. The side panel shows each robot's level; hover it to see XP to the next one. Levels are worked out from the transcript, so they stay the same after a restart.

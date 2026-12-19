@@ -173,9 +173,12 @@ class Robot {
     const prev = this.sess.status; this.sess = sess;
     if (prev !== sess.status && !this.isWorker) {
       if ((prev === 'working' || prev === 'waiting') && sess.status === 'idle') {
-        this.bubble = { text: '✓ done', color: '#7dff9a', until: t + 4 }; this.doneUntil = t + 3;
+        const tough = (sess.mood && sess.mood.turnFails) >= 3; // this turn fought back before it finished
+        this.bubble = { text: tough ? '✓ done (phew)' : '✓ done', color: '#7dff9a', until: t + 4 }; this.doneUntil = t + 3;
         emit({ kind: 'glyph', ch: '✓', x: this.x, y: this.y - 42, vy: -10, life: 1.5, color: '#7dff9a' });
-        if (Math.random() < 0.6) later(0.6, (tt) => this.say(lineFor(this, 'done', { other: randomOtherName(this) }), tt, { kind: 'self' }));
+        feel(this, tough ? 'phew' : 'cheer', t);
+        if (tough) later(0.6, (tt) => this.say(pick(['Phew… that was a tough one.', 'Done. Finally. I need oil.', 'That bug put up a fight. Fixed!', 'Whew — got there in the end.']), tt, { kind: 'self' }));
+        else if (Math.random() < 0.6) later(0.6, (tt) => this.say(lineFor(this, 'done', { other: randomOtherName(this) }), tt, { kind: 'self' }));
       } else if (prev === 'idle' && sess.status === 'working') {
         emit({ kind: 'glyph', ch: '!', x: this.x, y: this.y - 42, vy: -14, life: 1.2, color: '#ffd84a', size: 1.4 });
       }
@@ -521,9 +524,33 @@ function syncProps(robots) {
 // ============================================================================
 //  ROBOT SPRITE — chibi 16-bit RPG style, ~36 units tall, smooth sub-pixel motion
 // ============================================================================
+// ---------- emotions: reactions to real results from the session (see moodOnResult in server.js) ----------
+const MOOD = {
+  oops:     { secs: 2.6, face: 'frown',   glyph: '?!', color: '#ffb347', shake: 0.5, chance: 0.55, lines: ['Huh. That failed.', 'Oops.', 'That’s… not right.', 'Error? Rude.', 'Hmm, red text.'] },
+  stuck:    { secs: 7,   face: 'worried', glyph: '💧', color: '#7ec8ff', chance: 0.9, lines: ['Ugh, still failing…', 'Why won’t this work?!', 'Okay… think. Think.', 'This bug is fighting back.', 'Third time’s the charm?'] },
+  eureka:   { secs: 3.2, face: 'happy',   glyph: '💡', color: '#ffd84a', hop: 7, chance: 1, lines: ['Got it!!', 'YES! Fixed it!', 'Finally! There it is.', 'Aha! That was it.', 'Cracked it! 🎉'] },
+  relief:   { secs: 1.6, face: 'happy',   chance: 0.3, lines: ['Phew.', 'There we go.', 'Better.'] },
+  sad:      { secs: 4.5, face: 'sad',     glyph: '…', color: '#9fb4ff', chance: 0.85, lines: ['Okay, no problem.', 'Fair enough…', 'Back to the drawing board.', 'Noted. Trying another way.'] },
+  startled: { secs: 1.8, face: 'alert',   glyph: '!?', color: '#ff7a59', shake: 0.4, chance: 0.7, lines: ['Whoa — stopping!', 'Oh! Okay, halting.', 'Hands off the keyboard!'] },
+  cheer:    { secs: 2,   face: 'happy',   hop: 4 },
+  phew:     { secs: 3.5, face: 'happy' },
+};
+function feel(r, mood, t) {
+  const m = MOOD[mood]; if (!m) return;
+  r.emote = { kind: mood, t0: t, until: t + m.secs };
+  if (m.shake) r.shakeUntil = t + m.shake;
+  if (m.glyph) emit({ kind: 'glyph', ch: m.glyph, x: r.x + 7, y: r.y - 46, vy: -9, life: 1.6, color: m.color, size: 1.25 });
+  if (mood === 'eureka') for (let i = 0; i < 14; i++) { const a = Math.random() * Math.PI * 2; emit({ kind: 'px', x: r.x, y: r.y - 34, vx: Math.cos(a) * 30, vy: Math.sin(a) * 30 - 20, grav: 60, life: 0.8, color: pick(['#ffd84a', '#fff3b0', '#ffffff']) }); }
+  if (m.lines && Math.random() < m.chance && !(r.speech && r.speech.until > t && r.speech.kind !== 'self')) later(0.35, (tt) => r.say(pick(m.lines), tt, { kind: 'self' }));
+}
+const emoteOf = (r, t) => (r.emote && t < r.emote.until ? r.emote.kind : null);
+const isStuck = (r) => !!(r.sess && r.sess.mood && r.sess.mood.stuck && r.status === 'working');
+
 function robotExpression(r, t) {
   const act = r.state === 'act' ? r.activity : null;
   if (act === 'nap' || (act === 'lounge' && r.loungeMode === 'nap')) return 'sleep';
+  const em = emoteOf(r, t); if (em) return MOOD[em].face;
+  if (r.state === 'work' && isStuck(r)) return (t + (hash(r.id) % 50) / 10) % 5 < 0.12 ? 'blink' : 'worried';
   if (r.state === 'work' && r.status === 'waiting') return 'alert';
   if (r.state === 'work' && r.status === 'working') return (t + (hash(r.id) % 50) / 10) % 5 < 0.12 ? 'blink' : 'focus';
   if (t < (r.shakeUntil || 0)) return 'alert';
@@ -546,8 +573,12 @@ function gait(r, t) {
 
 function drawEyes(g, P, V, kind, cx, ey, side, dir) {
   const ec = kind === 'sleep' ? '#56628a' : kind === 'alert' ? '#ffb347' : P.eye;
-  const eye = (x) => {
+  const eye = (x, i) => {
+    const brow = (ys) => { for (let k = 0; k < 4; k++) R(g, x - 1 + k, ys[i ? 3 - k : k], 1, 1, ec); }; // 4-px brow, mirrored for the right eye
     switch (kind) {
+      case 'frown': R(g, x, ey + 1, 2, 2, ec); brow([ey - 2, ey - 2, ey - 1, ey - 1]); break;               // brows slant in: annoyed
+      case 'worried': R(g, x, ey, 2, 3, ec); R(g, x, ey, 1, 1, '#ffffff'); brow([ey - 1, ey - 1, ey - 2, ey - 3]); break; // brows up in the middle
+      case 'sad': R(g, x, ey + 2, 2, 1, ec); R(g, x - 1 + (i ? 3 : 0), ey + 1, 1, 1, ec); brow([ey, ey - 1, ey - 1, ey - 2]); break;
       case 'blink': R(g, x, ey + 2, 2, 1, ec); break;
       case 'sleep': R(g, x, ey + 2, 2, 1, ec); break;
       case 'happy': R(g, x, ey + 1, 2, 1, ec); R(g, x - 1, ey + 2, 1, 1, ec); R(g, x + 2, ey + 2, 1, 1, ec); break;
@@ -556,10 +587,20 @@ function drawEyes(g, P, V, kind, cx, ey, side, dir) {
       default: g.globalAlpha *= 0.3; R(g, x - 1, ey - 1, 4, 5, ec); g.globalAlpha /= 0.3; R(g, x, ey, 2, 3, ec); R(g, x, ey, 1, 1, '#ffffff');
     }
   };
-  if (side) { eye(dir > 0 ? cx + 1 : cx - 3); return; }
+  if (side) { eye(dir > 0 ? cx + 1 : cx - 3, dir > 0 ? 1 : 0); return; }
   if (V.eyes === 'visor' && (kind === 'normal' || kind === 'focus' || kind === 'talk')) { g.globalAlpha *= 0.3; R(g, cx - 6, ey - 1, 12, 5, ec); g.globalAlpha /= 0.3; R(g, cx - 5, ey, 10, 3, ec); R(g, cx - 5 + Math.floor((performance.now() / 120) % 9), ey, 1, 3, '#ffffff'); return; }
   if (V.eyes === 'mono' && (kind === 'normal' || kind === 'focus' || kind === 'talk')) { g.globalAlpha *= 0.3; ELL(g, cx, ey + 1.5, 4, 4, ec); g.globalAlpha /= 0.3; ELL(g, cx, ey + 1.5, 3, 3, ec); R(g, cx - 1, ey, 1, 1, '#fff'); R(g, cx, ey + 1, 1, 1, P.visor); return; }
-  eye(cx - 5); eye(cx + 3);
+  eye(cx - 5, 0); eye(cx + 3, 1);
+}
+// sweat drop while stuck, a little rain cloud when it first gets stuck, a tear when told no
+function drawEmoteFx(g, r, t, cx, hy, side) {
+  const em = emoteOf(r, t), stuck = em === 'stuck' || isStuck(r) || em === 'phew';
+  if (stuck) { const k = (t * 1.3 + hash(r.id)) % 1; g.globalAlpha *= 1 - k * 0.6; R(g, cx + 10, hy + 1 + k * 5, 2, 3, '#7ec8ff'); R(g, cx + 10, hy + 1 + k * 5, 1, 1, '#ffffff'); R(g, cx + 10.5, hy + k * 5, 1, 1, '#7ec8ff'); g.globalAlpha /= 1 - k * 0.6; }
+  if (em === 'stuck') {
+    const y = hy - 13 + Math.sin(t * 2) * 0.6; RR(g, cx - 7, y, 14, 5, 2, '#8a93ad'); RR(g, cx - 4, y - 2, 7, 4, 2, '#a3abc2'); R(g, cx - 5, y + 4, 10, 1, '#6f7891');
+    for (let i = 0; i < 3; i++) { const k = (t * 2.2 + i * 0.37) % 1; R(g, cx - 4 + i * 4, y + 6 + k * 6, 1, 2, '#7ec8ff'); }
+  }
+  if (em === 'sad' && !side) { const k = Math.min(1, (t - r.emote.t0) / 2.5); R(g, cx - 4, hy + 9 + k * 4, 1, 2, '#7ec8ff'); }
 }
 
 // ---------- levels (earned by real work, see levels.js): gear + level-up show ----------
@@ -651,12 +692,14 @@ function drawRobot(g, r, t) {
   const act = r.state === 'act' ? r.activity : null, working = r.state === 'work';
   const gt = gait(r, t);
   const shake = t < (r.shakeUntil || 0) ? Math.sin(t * 70) * 0.8 : 0;
-  const fx = r.x + shake + gt.sway, fy = r.y;
+  // jumps (happy emotes, level-ups) lift the whole robot, feet and wheels included; the shadow stays on the floor
+  const em = emoteOf(r, t), emHop = em && MOOD[em].hop ? t - r.emote.t0 : 99, lvHop = t - (r.lvUpT || -99);
+  const jump = (emHop < 0.5 ? Math.sin((emHop / 0.5) * Math.PI) * MOOD[em].hop : 0) + (lvHop < 0.7 ? Math.sin((lvHop / 0.7) * Math.PI) * (r.lvGrand ? 9 : 6) : 0);
+  const fx = r.x + shake + gt.sway, fy = r.y - jump;
   let bob = gt.bob;
   if (act === 'dance') bob = Math.abs(Math.sin(t * 6)) * 2;
   else if (!r.moving) bob = Math.sin(t * 2.2 + hash(r.id)) * 0.35 + 0.35;      // idle breathing
   if (act === 'charge') bob = Math.sin(t * 3) * 0.5 + 0.5;
-  const lvHop = t - (r.lvUpT || -99); if (lvHop < 0.7) bob += Math.sin((lvHop / 0.7) * Math.PI) * (r.lvGrand ? 9 : 6); // level-up jump
   const lift = !sit && V.loco === 'hover' ? 3 + Math.sin(t * 3 + hash(r.id)) : 0;
   const by = fy - bob - lift + (sit ? 5 : 0);           // body anchor (bottom of the torso)
   const exprK = robotExpression(r, t);
@@ -670,6 +713,9 @@ function drawRobot(g, r, t) {
   else if (act === 'darts' && t - (r.throwT || 0) < 0.35) pose = 'wave';
   else if (act === 'pingpong' || act === 'pool') pose = 'hold';
   else if (r.speech && r.speech.until > t && r.speech.kind !== 'self' && Math.floor(t * 2.5) % 3 === 0) pose = 'gesture';
+  if (em === 'stuck' || (working && isStuck(r) && Math.floor(t / 2.5 + hash(r.id)) % 3 === 0)) pose = 'scratch'; // scratching its head
+  else if (em === 'eureka' || em === 'cheer') pose = 'up';
+  else if (em === 'phew' && t - r.emote.t0 < 1.6) pose = 'scratch';               // wipes its brow
   const item = r.state === 'act' ? r.item : (r.carry && !working ? r.carry : null);
   const tipC = working && r.status === 'working' ? (Math.floor(t * 6) % 2 ? '#7dff9a' : P.accentHi) : (r.status === 'waiting' && working ? (Math.floor(t * 4) % 2 ? '#ffb347' : '#ff6b3d') : (lvOf(r) >= 10 ? hslHex((t * 90) % 360, 90, 65) : P.accent));
   const antSway = r.moving ? Math.sin(r.walkT * Math.PI * 4 - 0.8) * 1.2 : Math.sin(t * 1.7 + hash(r.id)) * 0.4;
@@ -704,6 +750,7 @@ function drawRobot(g, r, t) {
     if (pose === 'type') { const k = Math.floor(t * 10 + (left ? 0 : 1)) % 2; RR(g, sx, ay, 3, 5, 1, sh); R(g, sx - m * -1, ay + 4 - k, 3, 2, jt); return; }
     if ((pose === 'wave' && !left) || pose === 'up') { const w = Math.round(Math.sin(t * 10)); RR(g, sx + (left ? -1 : 1), ay - 6, 3, 7, 1, sh); R(g, sx + (left ? -1 : 1) + w, ay - 8, 3, 2, jt); return; }
     if (pose === 'gesture' && !left) { RR(g, sx, ay - 2, 3, 5, 1, sh); R(g, sx + 1, ay - 4, 3, 2, jt); return; }
+    if (pose === 'scratch' && !left) { RR(g, sx, ay - 7, 3, 7, 1, sh); R(g, sx - 2 + (Math.floor(t * 9) % 2), ay - 10, 3, 2, jt); return; }
     if (pose === 'hold') { RR(g, sx, ay, 3, 5, 1, sh); R(g, sx + (left ? 2 : -2), ay + 4, 3, 2, jt); return; }
     const s = gt.arm * (left ? 1 : -1);
     RR(g, sx, ay + s * 0.4, 3, 6, 1, sh); R(g, sx, ay + 1 + s * 0.4, 1, 4, hi); R(g, sx, ay + 6 + s * 0.5, 3, 2, jt);
@@ -749,6 +796,7 @@ function drawRobot(g, r, t) {
     else if (V.antenna === 'dual') { for (const m of [-1, 1]) { const bx = fx + m * 5 + antSway * 0.6; R(g, bx - (m < 0 ? 1 : 0), hy - 3, 1, 3, jt); R(g, bx - 1 + (m < 0 ? -1 : 0), hy - 5, 2, 2, tipC); } }
     else { RR(g, hx - 3, hy + 4, 3, 7, 1, P.accent); RR(g, hx + 18, hy + 4, 3, 7, 1, P.accent); R(g, hx - 2, hy + 6, 1, 2, tipC); R(g, hx + 19, hy + 6, 1, 2, tipC); }
     drawGearFB(g, r, t, 'front', fx, by, hx, hy, front);
+    drawEmoteFx(g, r, t, hx + 9, hy, false);
     if (item && front) drawItem(g, item, fx, by, t, r, 1, false);
     if (item === 'cue' && !front) R(g, fx + 8, by - 26, 1, 22, '#d8b47a');
   } else {
@@ -772,6 +820,7 @@ function drawRobot(g, r, t) {
     else if (V.antenna === 'dual') { const bx = X(-2, 1) + lean + antSway * 0.6; R(g, bx, hy - 3, 1, 3, jt); R(g, bx - 1, hy - 5, 2, 2, tipC); }
     else { const ax = X(-1, 1) + lean + antSway; R(g, ax, hy - 4, 1, 4, jt); RR(g, ax - 1, hy - 7, 3, 3, 1, tipC); R(g, ax - 1, hy - 7, 1, 1, '#ffffff'); }
     drawGearSide(g, r, t, 'front', fx + lean * 0.5, by, hx, hy, dir);
+    drawEmoteFx(g, r, t, hx + 8, hy, true);
     // arm
     let ax = r.moving ? gt.arm : 0, ay = 0;
     if (act === 'pingpong') { const sw = Math.sin(t * 7 + (dir > 0 ? 0 : 3)); ax = sw * 2.5; ay = -Math.abs(sw) * 1.5; }

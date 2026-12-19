@@ -100,7 +100,7 @@ function applySessions(list) {
     upsert(s);
     for (const w of s.workers || []) {
       upsert({ id: `${s.id}:${w.key}`, isWorker: true, parentId: s.id, agentId: w.agentId, agentType: w.type, project: s.project, projectKey: s.projectKey, cwd: s.cwd, branch: s.branch,
-        title: w.description, status: w.status, tool: w.tool, detail: w.detail, toolCount: w.toolCount, async: w.async, lastActivity: s.lastActivity, level: s.level });
+        title: w.description, status: w.status, tool: w.tool, detail: w.detail, toolCount: w.toolCount, async: w.async, lastActivity: s.lastActivity, level: s.level, mood: w.mood || null });
     }
   }
   for (const r of robots.values()) if (!ids.has(r.id)) r.gone = true;
@@ -135,6 +135,7 @@ function handleEvent(s, e, t) {
     }
     case 'ask': if (speaker) speaker.say(`❓ ${e.text}`, t, { to: 'user', kind: 'ask' }); break;
     case 'say': if (speaker) speaker.say(e.text, t, { kind: 'say' }); break;
+    case 'mood': if (speaker) feel(speaker, e.mood, t); break;
   }
 }
 function connect() {
@@ -198,7 +199,7 @@ function startDemo() {
     for (const s of sess) {
       s._next -= dt; s._tnext -= dt; s.events = s.events.filter((e) => Date.now() - e.ts < 30000);
       if (s._next <= 0) {
-        if (s.status === 'idle') { s.status = 'working'; s._next = rnd(25, 50); s.turns++; s._lastPrompt = pick(['Thanks! Can you also add a test for that?', 'Looks good — now update the docs.', 'Can you double-check the edge cases?', 'Ship it, then clean up the logging.']); s._lastPromptTs = Date.now(); s._turnStart = Date.now(); say(s, 'you', s._lastPrompt); }
+        if (s.status === 'idle') { s.status = 'working'; s.mood = null; s._streak = 0; s._next = rnd(25, 50); s.turns++; s._lastPrompt = pick(['Thanks! Can you also add a test for that?', 'Looks good — now update the docs.', 'Can you double-check the edge cases?', 'Ship it, then clean up the logging.']); s._lastPromptTs = Date.now(); s._turnStart = Date.now(); say(s, 'you', s._lastPrompt); }
         else if (s.status === 'working' && Math.random() < 0.15) { s.status = 'waiting'; s._next = rnd(40, 70); s.ask = pick(DEMO_ASKS); s.control = { focus: true, answer: true, app: 'Terminal' }; s.events.push({ seq: ++seq, ts: Date.now(), kind: 'ask', from: s.id, to: 'user', text: pick(['Should I also update the docs?', 'OK to run the migration on staging?', 'Which approach do you prefer?']) }); }
         else if (s.status === 'waiting') { s.status = 'working'; s.ask = null; s._next = rnd(10, 20); }
         else if (!s.workers.some((w) => w.status !== 'done')) { say(s, 'claude', pick(DEMO_ANSWERS)); s._turnEnd = Date.now(); s.status = 'idle'; s._next = rnd(35, 90); s.tool = null; s.detail = null; }
@@ -211,6 +212,11 @@ function startDemo() {
           const k = 'w' + (++s._wk) + '-' + s.id; const [type, desc] = pick(tasks); const ri = (Math.random() * 6) | 0;
           s.workers.push({ key: k, agentId: 'ag' + k, type, description: desc, status: 'working', tool: '_thinking', detail: null, toolCount: 0, _end: now + rnd(25, 50), _report: reports[ri] });
           s.events.push({ seq: ++seq, ts: Date.now(), kind: 'delegate', from: s.id, toWorker: k, text: desc });
+        } else if (!tl.startsWith('_') && Math.random() < 0.3) { // demo only: steps sometimes fail, a streak gets stuck, then it cracks it
+          s._streak = Math.random() < 0.55 ? (s._streak || 0) + 1 : 0; const n = s._streak;
+          const mood = n === 1 ? 'oops' : n === 3 ? 'stuck' : n === 0 && s._prevStreak >= 2 ? 'eureka' : null; s._prevStreak = n;
+          s.mood = { stuck: n >= 3, streak: n, turnFails: (s.mood && s.mood.turnFails || 0) + (n ? 1 : 0) };
+          if (mood) s.events.push({ seq: ++seq, ts: Date.now(), kind: 'mood', mood, from: s.id });
         } else if (Math.random() < 0.25) { const line = pick(says); s.events.push({ seq: ++seq, ts: Date.now(), kind: 'say', from: s.id, text: line }); say(s, 'claude', line); }
       }
       for (const w of s.workers) {

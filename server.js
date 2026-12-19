@@ -91,6 +91,20 @@ function pushEvent(s, ev, ts) {
   target.events.push(e);
   if (target.events.length > 40) target.events.splice(0, target.events.length - 40);
 }
+// real feelings from real results: a step failed, it keeps failing (stuck), it finally works, you said no
+function moodOnResult(s, item, rtxt, ts) {
+  if (item.is_error && /doesn't want to proceed|rejected|denied/i.test(rtxt)) { s.failStreak = 0; pushEvent(s, { kind: 'mood', mood: 'sad' }, ts); return; }
+  if (item.is_error) {
+    s.failStreak = (s.failStreak || 0) + 1; s.turnFails = (s.turnFails || 0) + 1;
+    if (s.failStreak === 1) pushEvent(s, { kind: 'mood', mood: 'oops' }, ts);
+    else if (s.failStreak % 4 === 3) pushEvent(s, { kind: 'mood', mood: 'stuck', n: s.failStreak }, ts); // 3rd, 7th, 11th… failure in a row
+    return;
+  }
+  if (s.failStreak >= 2) pushEvent(s, { kind: 'mood', mood: 'eureka', n: s.failStreak }, ts);
+  else if (s.failStreak === 1) pushEvent(s, { kind: 'mood', mood: 'relief' }, ts);
+  s.failStreak = 0;
+}
+const moodOf = (s) => ({ stuck: (s.failStreak || 0) >= 3 && s.turnActive, streak: s.failStreak || 0, turnFails: s.turnFails || 0 });
 function newWorker(key, ts) {
   return { key, agentId: null, type: 'general-purpose', description: '', startedTs: ts || Date.now(), done: false, doneTs: 0, async: false, sub: null, reported: false };
 }
@@ -202,6 +216,7 @@ function applyRecord(s, r) {
             const ans = String(rtxt).match(/"[^"]*"="[^"]*"/g);
             addHist(s, { k: 'you', text: ans ? ans.map((a) => a.split('"="')[1].replace(/"$/, '')).join(' · ') : 'Answered' }, ts);
           } else if (item.is_error && /doesn't want to proceed|rejected|denied/i.test(String(rtxt || ''))) addHist(s, { k: 'note', text: 'You said no to: ' + (was ? stepText(was.name, was.input) : 'a step') }, ts);
+          moodOnResult(s, item, String(rtxt || ''), ts);
           s.pending.delete(item.tool_use_id);
           const w = s.workers.get(item.tool_use_id);
           if (w) {
@@ -216,13 +231,14 @@ function applyRecord(s, r) {
         }
         if (item && item.type === 'text' && /\[Request interrupted by user/.test(item.text || '')) {
           s.turnActive = false; s.pending.clear(); s.turnEndedTs = ts || Date.now();
+          s.failStreak = 0; pushEvent(s, { kind: 'mood', mood: 'startled' }, ts);
         }
       }
     }
     if (!r.isMeta && isRealPrompt(c)) {
       const txt = promptText(c);
       if (txt && !s.owner) { if (!s.goal && s.fromStart) s.goal = txt; s.lastPrompt = txt; s.lastPromptTs = ts; addHist(s, { k: 'you', text: txt }, ts); }
-      s.turnStartTs = ts || Date.now();
+      s.turnStartTs = ts || Date.now(); s.turnFails = 0; s.failStreak = 0;
       s.turnActive = true; s.pending.clear(); s.turns++;
       s.lastKind = 'thinking'; s.lastTool = null; s.lastToolDetail = null;
     }
@@ -502,7 +518,7 @@ function workersOf(s, now) {
       for (const p of w.sub.pending.values()) { tool = p.name; detail = p.detail; }
       if (!w.sub.pending.size) { tool = w.sub.lastKind === 'tool' ? w.sub.lastTool : w.sub.lastKind === 'text' ? '_writing' : '_thinking'; detail = w.sub.lastKind === 'tool' ? w.sub.lastToolDetail : null; }
     }
-    out.push({ key: w.key, agentId: w.agentId, type: w.type, description: w.description, status, tool, detail, async: w.async, toolCount: w.sub ? w.sub.toolCount : 0, startedTs: w.startedTs });
+    out.push({ key: w.key, agentId: w.agentId, type: w.type, description: w.description, status, tool, detail, async: w.async, toolCount: w.sub ? w.sub.toolCount : 0, startedTs: w.startedTs, mood: w.sub && !w.done ? moodOf(w.sub) : null });
   }
   return out;
 }
@@ -552,6 +568,7 @@ function snapshot() {
       turns: s.turns,
       toolCount: s.toolCount,
       level: levelInfo(s),
+      mood: moodOf(s),
       live: liveDirs.has(s.dirName),
       lastActivity: Math.max(s.lastEventTs || 0, s.mtime || 0),
     });

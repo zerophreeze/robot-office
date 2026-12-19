@@ -19,6 +19,8 @@
 9. [office life] After a turn finishes, the robot stands up, stretches, and wanders to the pantry for coffee.
 10. [clarity] Hover a robot on the map to see a one-line tooltip: name, session, what it's doing now.
 11. [bug, invisible] `live` in `/api/state` is true for any session sharing a folder with a running claude; make it per-session.
+12. [bug?] A robot's name looked different between the panel and the map script in one run 4 screenshot (Atom-88 vs Atom-62); check names are stable per session across reloads.
+13. [office life] Sub-agent workers are so quick (a 5 s worker) that they vanish before reaching a seat; let a finished worker walk over and hand its report to its lead before leaving.
 
 ## Runs
 
@@ -48,3 +50,10 @@
 - **Checked:** `npm test` 5/5 (new `test/levels.test.js`: idle earns nothing, waits capped, long idle session stays 1, levels cap at 10, server reports level and counts the skipped start of an 18 MB transcript — this test caught a real bug in the background count). Restarted the app (server change). Live: this session Lv 7, FuelUp Lv 8. Screenshots: gear for levels 1–10 side by side, a level 5 level-up, the level-10 show (rays + confetti), halo in place. 59.7 fps at DPR 2, no errors.
 - **Kept.**
 - **Next 3:** #1 going home (office life), #6 coins (tycoon), #10 hover tooltip (clarity).
+
+### Run 5 — your request: real emotions while working (and a sub-agent check)
+- **Changed:** `server.js` turns real tool results into feelings: first failure → `oops`, 3rd/7th/… failure in a row → `stuck`, success after 2+ failures → `eureka`, success after 1 → `relief`, your "no" → `sad`, an interrupt → `startled`; snapshot has `mood {stuck, streak, turnFails}` for sessions and sub-agent workers. `robots.js`: new faces (frown, worried, sad), poses (scratching head, arms up), sweat drop, rain cloud, tear, a jump that lifts the whole robot, and lines to say. While stuck at the desk the robot types with a worried face and scratches its head every few seconds. When a turn ends after 3+ failures it says "phew" and wipes its brow instead of the normal cheer; otherwise a small cheer jump. Demo mode gets some random ups and downs so it can be seen there.
+- **Sub-agents:** already shown as hard-hat worker robots that get handed work, report back and chat. Checked live with a real sub-agent: it appeared in this session, worked 2 steps and reported done. It finished in ~5 s, so it was gone before reaching a seat (idea #13).
+- **Checked:** `npm test` 6/6 (new `test/moods.test.js`: oops → stuck → eureka → sad from real-looking results). Restarted the app (server change). Live, end to end: ran three failing commands and one working one in this session; the live office showed `oops`, `stuck`, `eureka` on this session's robot at the right moments. Rendered all faces large; fixed a ball-wheeled robot leaving its ball behind when jumping. Demo: emotions fire, 60 fps, no errors.
+- **Kept.**
+- **Next 3:** #12 name stability (bug), #1 going home (office life), #13 worker hand-off walk (office life).
