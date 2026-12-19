@@ -89,13 +89,17 @@ other when they pass, start conversations when they hang out near each other (or
 themselves now and then. Every line is listed in the **Office chatter** log in the side panel. Lines that come from a real
 session are tagged `session`.
 
+### Looks
+
+Every robot gets its own paint job from its session id: one of 8 finishes (white, pastel, graphite, bold, metal, cream, two-tone), its own colour, an accent that matches or contrasts, and one of 8 eye colours. On top of that come the head, antenna, eyes and wheels or legs, so two robots rarely look alike. The project colour stays on pod signs and in the panel.
+
 ### Feelings
 
 Robots react to what really happens in their session. A failed step gets an annoyed frown and a "?!". Three failures in a row and the robot is stuck: worried face, sweat drop, a little rain cloud, scratching its head between keystrokes. When a step finally works after that, it jumps up with a 💡 ("Got it!!"). If you say no to a step it looks sad, if you interrupt it, it's startled, and when a turn that fought back finally finishes it wipes its brow ("Phew… that was a tough one"). Sub-agent workers have their own feelings too.
 
 ### Levels 1–10
 
-Each session's robots level up as the session does real work: XP comes from time spent actually working (2 per minute; idle time and time waiting on you earn nothing), steps taken (½ each), files changed (2 each) and workers started (5 each). Every level-up gets a little jump and a burst of sparks, and level 10 gets a full light show. Each level adds gear: bronze pip → silver bars → gold star → gold belt → red cape → gold shoulder pads → sparkles → glowing aura → halo and rainbow antenna. The body evolves too: levels 1–2 are boxy **Rookie** bots with bolts and one antenna, 3–4 get their own **Standard** model, 5–6 (**Pro**) a glowing chest core, 7–8 (**Elite**) ear fins and jet boots, 9 a **Hover** jet instead of legs, and 10 is **Ascended**: no legs, floating on an anti-gravity glow with a visor, energy core and a sparkle trail. The side panel shows each robot's level; hover it to see XP to the next one.
+Each session's robots level up as the session does real work: XP comes from time spent actually working (2 per minute; idle time and time waiting on you earn nothing), steps taken (½ each), files changed (2 each) and workers started (5 each). Every level-up gets a little jump and a burst of sparks, and level 10 gets a full light show. Each level adds gear: bronze pip → silver bars → gold star → gold belt → red cape → gold shoulder pads → sparkles → glowing aura → halo and rainbow antenna. The body evolves too: levels 1–2 are boxy **Rookie** bots with bolts and one antenna, 3–4 get their own **Standard** model, 5–6 (**Pro**) a glowing chest core, 7–8 (**Elite**) ear fins and jet boots, 9 a **Hover** jet instead of legs, and 10 is **Ascended**: no legs, floating on an anti-gravity glow with a visor, energy core and a sparkle trail, over a bright, colour-shifting pool of light with spinning rings and rising sparks. The side panel shows each robot's level; hover it to see XP to the next one.
 
 To preview every look, open `http://localhost:4747/?lvtest`. It adds ten robots labelled **TEST**, one for each level, to that browser tab only. They never take a pod and aren't real sessions. Press **L** to level up the selected test robot, or the lowest one, and watch the show. Levels are worked out from the transcript, so they stay the same after a restart.
 

@@ -71,3 +71,10 @@
 - **Checked:** rendered digits at 12–24 px in each font at 1× and 2×.
 - **Not kept.**
 - **Next:** your two new requests: more robot colour variety, and a glowing under-light at level 10.
+
+### Run 8 — your requests: more colour variety, and an eye-catching glow at level 10
+- **Changed:** `robots.js` palette. Each robot gets its own colour from its session id instead of sharing the project colour: 8 finishes (white, 2× pastel, graphite, bold, metal, cream, two-tone), its own colour, an accent that matches, sits next to or contrasts with it (6 offsets), and 8 eye colours. With the existing head, antenna, eyes and wheels or legs, that's thousands of combinations. The project colour is still used for pod signs and the panel. Level 10 now stands on a bright pool of light that slowly cycles colour, with two spinning dashed rings, a soft column of light up to the floating robot and rising sparks (level 9 keeps its small blue glow).
+- **Checked:** `npm test` 6/6. Rendered 24 robots from the same project: all distinct. Rendered the level-10 robot on light, mid and dark floors: glow clearly visible on all three. Live `?lvtest`: 60 fps, no errors. Browser-only change.
+- **Note:** a robot sitting on a couch or behind a desk hides most of the floor glow; the column and rings still show around it.
+- **Kept.**
+- **Next 3:** #1 going home (office life), #13 worker hand-off walk (office life), #10 hover tooltip (clarity).

@@ -131,15 +131,23 @@ class Robot {
     this.char = makeCharacter(sess.id); this.name = this.char.name;
     this.hue = hash(sess.projectKey || sess.project) % 360;
     this.variant = { eyes: ['dual', 'dual', 'visor', 'mono'][(h >>> 6) % 4], antenna: ['single', 'dual', 'dish'][(h >>> 9) % 3], loco: ['legs', 'legs', 'hover', 'ball'][(h >>> 12) % 4], head: ['round', 'round', 'box', 'dome'][(h >>> 20) % 4] };
-    const finish = ['white', 'white', 'pastel', 'graphite'][(h >>> 14) % 4];
-    const shell = finish === 'white' ? hslHex(this.hue, 14, 93) : finish === 'pastel' ? hslHex(this.hue, 48, 80) : hslHex(this.hue, 10, 30);
+    // each robot gets its own paint job: its own hue, one of 8 finishes, and an accent that matches or contrasts
+    // (the project colour stays on pod signs and the panel)
+    const ph = (h >>> 3) % 360, ah = (ph + [0, 35, 150, 180, 210, 300][(h >>> 24) % 6]) % 360;
+    const finish = ['white', 'pastel', 'pastel', 'graphite', 'bold', 'metal', 'cream', 'twotone'][(h >>> 14) % 8];
+    const dark = finish === 'graphite';
+    const shell = {
+      white: hslHex(ph, 16, 93), pastel: hslHex(ph, 58, 80), graphite: hslHex(ph, 14, 28), bold: hslHex(ph, 64, 60),
+      metal: hslHex(ph, 9, 74), cream: hslHex(35 + (ph % 25), 50, 87), twotone: hslHex(ph, 46, 68),
+    }[finish];
     this.pal = {
-      shell, accent: hslHex(this.hue, 82, finish === 'graphite' ? 62 : 56), eye: ['#7ff0ff', '#9dffcb', '#ffe27a', '#ff9ad5', '#b9c8ff'][(h >>> 18) % 5],
-      visor: finish === 'graphite' ? '#05070c' : '#0d111c',
+      shell, accent: hslHex(ah, 84, dark ? 62 : finish === 'bold' ? 42 : 54),
+      eye: ['#7ff0ff', '#9dffcb', '#ffe27a', '#ff9ad5', '#b9c8ff', '#ffb36b', '#c3ff6b', '#ffffff'][(h >>> 18) % 8],
+      visor: dark ? '#05070c' : '#0d111c',
     };
-    this.pal.shellHi = finish === 'graphite' ? shade(shell, 0.35) : '#ffffff';
-    this.pal.shellLo = shade(shell, finish === 'graphite' ? -0.3 : -0.17);
-        this.pal.joint = finish === 'graphite' ? '#15181f' : '#3a4152';
+    this.pal.shellHi = dark ? shade(shell, 0.35) : finish === 'white' || finish === 'cream' ? '#ffffff' : shade(shell, 0.42);
+    this.pal.shellLo = shade(shell, dark ? -0.3 : -0.18);
+    this.pal.joint = dark ? '#15181f' : finish === 'bold' ? shade(shell, -0.55) : '#3a4152';
     this.pal.accentHi = shade(this.pal.accent, 0.45);
     this.pal.body = shell;
     this.hatColor = ['#ffc93c', '#ff8f3c', '#3cc8ff', '#8cff6b', '#ff6bd5'][hash(sess.agentType || sess.id) % 5];
@@ -653,7 +661,27 @@ function drawLevelGround(g, r, t) {
     for (let i = 0; i < 10; i++) { const a = t * 0.8 + i * Math.PI / 5; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a - 0.09) * 46, cy + Math.sin(a - 0.09) * 46); g.lineTo(cx + Math.cos(a + 0.09) * 46, cy + Math.sin(a + 0.09) * 46); g.closePath(); g.fill(); }
     g.restore();
   }
-  if (L >= 9) { const p = 0.22 + 0.1 * Math.sin(t * 3 + hash(r.id)); g.globalAlpha = p * r.alpha; ELL(g, r.x, r.y - 0.5, 11, 3.5, L >= 10 ? '#fff0a0' : '#9fd8ff'); g.globalAlpha = 1; }
+  if (L === 9) { const p = 0.22 + 0.1 * Math.sin(t * 3 + hash(r.id)); g.globalAlpha = p * r.alpha; ELL(g, r.x, r.y - 0.5, 11, 3.5, '#9fd8ff'); g.globalAlpha = 1; }
+  if (L >= 10) { // max level: a bright, slowly colour-cycling pool of light under the robot + a spinning ring
+    const p = 0.85 + 0.15 * Math.sin(t * 3 + hash(r.id)), hue = (t * 40 + hash(r.id)) % 360, rad = 28 * p;
+    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = r.alpha;
+    // soft column of light from the floor up to the floating robot
+    const col = g.createLinearGradient(0, r.y, 0, r.y - 34);
+    col.addColorStop(0, `hsla(${hue},100%,70%,0.35)`); col.addColorStop(1, `hsla(${hue},100%,70%,0)`);
+    g.fillStyle = col; g.beginPath(); g.moveTo(r.x - 10, r.y); g.lineTo(r.x + 10, r.y); g.lineTo(r.x + 6, r.y - 34); g.lineTo(r.x - 6, r.y - 34); g.closePath(); g.fill();
+    // rising sparks
+    for (let i = 0; i < 5; i++) { const k = (t * 0.55 + i * 0.2 + (hash(r.id) % 100) / 100) % 1; g.globalAlpha = r.alpha * (1 - k) * 0.9;
+      R(g, r.x + Math.sin(i * 2.3 + t * 1.5) * 8, r.y - 2 - k * 30, 1, 1, `hsl(${(hue + i * 50) % 360},100%,80%)`); }
+    g.globalAlpha = r.alpha; g.translate(r.x, r.y - 0.5); g.scale(1, 0.4);
+    const grd = g.createRadialGradient(0, 0, 0, 0, 0, rad);
+    grd.addColorStop(0, `hsla(${hue},100%,80%,0.95)`); grd.addColorStop(0.35, `hsla(${hue},100%,65%,0.5)`); grd.addColorStop(1, `hsla(${hue},100%,55%,0)`);
+    g.fillStyle = grd; g.beginPath(); g.arc(0, 0, rad, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = `hsla(${(hue + 140) % 360},100%,80%,0.9)`; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.lineDashOffset = -t * 14;
+    g.beginPath(); g.arc(0, 0, 15, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = `hsla(${(hue + 60) % 360},100%,85%,0.6)`; g.lineWidth = 1; g.setLineDash([2, 5]); g.lineDashOffset = t * 20;
+    g.beginPath(); g.arc(0, 0, 21, 0, Math.PI * 2); g.stroke();
+    g.restore();
+  }
 }
 // gear on the robot itself: front/back view. layer: 'back' (behind the body) or 'front'
 function drawGearFB(g, r, t, layer, fx, by, hx, hy, front) {
