@@ -31,8 +31,7 @@ the server only reads your local transcripts and listens on `127.0.0.1`.
 
 Try it without any sessions: <http://localhost:4747/?demo=1>
 
-Works on macOS and Linux. On Windows the office still works, but robots only appear for sessions active in the last 30 minutes,
-because the check for running `claude` processes uses `pgrep`/`lsof`.
+Works on macOS, Linux and Windows. Answering prompts from the browser needs macOS (Terminal or iTerm2) or tmux.
 
 ## Look & feel
 A 90s 16-bit RPG look with modern motion. The office is drawn in code: chunky pixel art in a 3/4 top-down view,
@@ -51,7 +50,8 @@ Text uses the pixel fonts *Pixelify Sans* and *Silkscreen* (SIL Open Font Licens
 ## How it hooks into Claude Code
 
 The server watches the transcripts Claude Code already writes to `~/.claude/projects/<project>/<session>.jsonl`
-(about once a second, reading only new bytes) and also checks which folders have a running `claude` process (`pgrep` + `lsof`).
+(about once a second, reading only new bytes) and reads `~/.claude/sessions/*.json` to learn which sessions are running, what they're called, and when one is waiting for you
+(older Claude Code versions fall back to `ps` + `lsof`).
 
 | Transcript signal | Robot behaviour |
 |---|---|
@@ -68,7 +68,8 @@ The server watches the transcripts Claude Code already writes to `~/.claude/proj
 | A tool call pending with no progress | Orange **"? needs you"** bubble (probably waiting on a permission prompt or question) |
 | Turn finishes | `✓ done`, then the robot goes on break |
 
-Each **project gets its own pod** of 4 desks with a name sign. There are only 4 pods: when they're all taken (or a team
+Each **Claude session gets its own pod** of 4 desks (the session's robot plus its workers), with a sign showing the
+**session's name**, the same name Claude Code shows (your `/rename`, or the title it picks). There are only 4 pods: when they're all taken (or a team
 has more than 4 robots), the extra robots grab a **portable laptop** and work wherever there's a seat —
 the pantry tables, the meeting table, sofas or armchairs, staying close to their team. A laptop seat is freed as soon as its robot takes a break. Sessions are shown if they were active in the
 last 30 minutes, or if a `claude` process is still running in that folder. When a session disappears, its robot takes the elevator out.
@@ -88,6 +89,62 @@ other when they pass, start conversations when they hang out near each other (or
 themselves now and then. Every line is listed in the **Office chatter** log in the side panel. Lines that come from a real
 session are tagged `session`.
 
+## Never lose your place
+Robot Office is built so you can jump between sessions without reading through terminal scrollback.
+
+- **Inbox tray** (top bar): a robot icon for every session that needs you. **?** means it has a question,
+  **!** means it needs your OK, **✓** means it finished and you haven't looked yet. Click an icon, or press **N** to
+  go to the next one. The tab title shows the count, e.g. `(2) Robot Office`.
+- **Badges on the map**: waiting robots have a bouncing **?** or **!** over their head even while walking around, and a
+  robot that's off-screen gets an arrow at the edge of the view. Click the arrow to fly there.
+- **“Where was I?”** (click any robot): the session's name and a status line (*Working · 3m*, *Needs you*, *Done 12m ago,
+  your turn*), plus a recap built from the transcript:
+  - what you started with;
+  - what you last asked;
+  - what Claude said at the end;
+  - its to-do progress;
+  - the steps of this turn in plain words (“Ran the test suite”, “Edited auth.ts”);
+  - the files it changed.
+- **Chat**: the conversation as clean chat bubbles. Tool steps are folded into one line, and Claude's Markdown is rendered.
+  Type in the box to message Claude; it goes straight into that session's terminal (press **R** to start typing).
+- **Alerts** (🔔): a little chime, and a desktop notification when the tab is in the background, whenever a robot needs
+  you or finishes. Clicking the notification takes you to that robot.
+
+| Key | |
+|---|---|
+| **N** | next robot that needs you |
+| **1–9** | pick that option on the active “needs you” card (or open the Nth robot in the tray) |
+| **R** | reply to the selected session |
+| **F** | fit the office to the screen |
+| **Esc** | close the card |
+
+## Answer Claude from the browser
+When a session needs you (a permission prompt or a question), a **“needs you” card** appears at the top of the side panel:
+
+- **⤴ Terminal**: brings that session's terminal window and tab to the front.
+- **Option buttons**: the same choices the terminal is showing (*Yes / Yes, and always allow… / No*, or the question's
+  options). Click one and it is picked in the terminal for you.
+- **Reply box**: type a free-text answer (*Type something else*), or, on a permission prompt, say **No and tell
+  Claude what to do instead**.
+
+The inspector of any running session also has an **Open in Terminal** button.
+
+| Terminal | Focus tab | Answer from browser |
+|---|---|---|
+| macOS Terminal | ✅ | ✅ |
+| iTerm2 | ✅ | ✅ |
+| tmux (any terminal, any OS) | ✅ | ✅ |
+| Other macOS apps (VS Code, Cursor, Warp, Ghostty…) | brings the app to the front | answer in the app |
+
+It works by reading the terminal's screen and typing the keys you would type. On macOS this uses AppleScript, so the first time,
+macOS asks whether the terminal may be controlled: click **Allow**. You can change this later in
+*System Settings → Privacy & Security → Automation*. Running sessions are found through the
+`~/.claude/sessions/<pid>.json` files Claude Code writes, which also give the exact **waiting** status and session name.
+
+**Safety:** these controls only work for a page served by your own server. Each server run makes a new secret token,
+requests from other websites are refused (Origin and Host checks), and the controls are off when you set `HOST` to
+something other than localhost (unless `ROBOT_OFFICE_CONTROL=1`). Set `ROBOT_OFFICE_CONTROL=0` to turn them off completely.
+
 ## Controls
 - Scroll to zoom, drag to pan, double-click or **F** to fit
 - Click a robot (or a row in the side panel) to inspect it: character card, session title, branch, current tool, its workers
@@ -103,13 +160,17 @@ session are tagged `session`.
 | `HOST` | `127.0.0.1` | Set to `0.0.0.0` to view from another device on your network |
 | `ACTIVE_MINUTES` | `30` | How long an idle session stays in the office |
 | `CLAUDE_PROJECTS_DIR` | `~/.claude/projects` | Transcript location |
+| `CLAUDE_SESSIONS_DIR` | `~/.claude/sessions` | Running-session files (pid, name, status) |
+| `ROBOT_OFFICE_CONTROL` | on for localhost | `0` turns off focus and answer; `1` allows them even when `HOST` isn't localhost |
 
 ## Files
-- `server.js` — transcript watcher + Server-Sent Events stream (`/events`, `/api/state`)
+- `server.js` — transcript watcher + Server-Sent Events stream (`/events`, `/api/state`), terminal control API (`/api/term/*`)
+- `terminal.js` — finds a session's terminal tab (Terminal, iTerm2, tmux), focuses it, reads its screen and types into it
 - `public/world.js` — office map, rooms, furniture, activity spots (all art is drawn in code)
 - `public/characters.js` — archetypes, names, dialogue lines and conversation scripts
 - `public/robots.js` — robot sprites, pathfinding, behaviour state machine, workers, speech and chatter
-- `public/main.js` — rendering loop, camera, HUD
+- `public/main.js` — rendering loop, camera, side panel, demo mode
+- `public/hud.js` — inbox tray, “Where was I?” session card and chat, map badges, keyboard shortcuts, alerts
 
 ## License
 MIT. The bundled fonts (*Pixelify Sans*, *Silkscreen*) are under the SIL Open Font License 1.1, see `public/fonts/OFL.txt`.

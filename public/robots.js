@@ -77,21 +77,22 @@ function nearestLaptop(anchor) {
   }
   return best;
 }
+const teamOf = (r) => (r.isWorker ? r.parentId : r.id);
 function assignDesk(robot) {
-  const key = robot.sess.projectKey;
+  const key = teamOf(robot); // one pod per Claude session: the session's robot + its workers
   if (robot.desk && robot.desk.occupant === robot) return robot.desk;
   let desk = null;
   const all = typeof robots !== 'undefined' ? [...robots.values()] : [];
   const parent = robot.parentId ? all.find((r) => r.id === robot.parentId) : null;
   // 1. workers try to sit next to their manager first
   if (parent && parent.desk && parent.desk.pod) desk = parent.desk.pod.desks.find((d) => !d.occupant) || null;
-  // 2. the project's own pod
+  // 2. the session's own pod
   if (!desk) for (const pod of pods) if (pod.project === key) { desk = pod.desks.find((d) => !d.occupant); if (desk) break; }
   // 3. claim an empty pod
   if (!desk) { const pod = pods.find((p) => !p.desks.some((d) => d.occupant)); if (pod) { pod.project = key; pod.label = robot.sess.project; pod.hue = robot.hue; desk = pod.desks[0]; } }
   // 4. no pod free: grab a portable laptop, near the team if they're already somewhere
   if (!desk) {
-    const mate = (parent && parent.desk) || all.find((r) => r !== robot && r.sess.projectKey === key && r.desk)?.desk;
+    const mate = (parent && parent.desk) || all.find((r) => r !== robot && teamOf(r) === key && r.desk)?.desk;
     if (mate) desk = nearestLaptop(mate);
     else { const free = laptops.filter(laptopFree); desk = free.length ? pick(free) : null; }
   }

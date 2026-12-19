@@ -5,7 +5,7 @@
   "main": "server.js",
   "bin": { "robot-office": "server.js" },
   "scripts": { "start": "node server.js" },
-  "files": ["server.js", "public/", "README.md", "LICENSE"],
+  "files": ["server.js", "terminal.js", "public/", "README.md", "LICENSE"],
   "engines": { "node": ">=18" },
   "keywords": ["claude", "claude-code", "pixel-art", "visualization", "agents"],
   "repository": { "type": "git", "url": "git+https://github.com/zerophreeze/robot-office.git" },

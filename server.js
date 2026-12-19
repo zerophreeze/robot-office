@@ -8,6 +8,8 @@ const path = require('path');
 const http = require('http');
 const os = require('os');
 const { execFile } = require('child_process');
+const crypto = require('crypto');
+const term = require('./terminal');
 
 const PORT = Number(process.env.PORT || 4747);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -17,12 +19,19 @@ const STALE_WORK_MS = 5 * 60 * 1000;     // "working" with no writes for this lo
 const WAIT_MS = 8 * 1000;                // pending tool with no writes for this long → probably waiting on you
 const TAIL_BYTES = 16 * 1024 * 1024;          // how much history to read when first seeing a file
 const PUBLIC = path.join(__dirname, 'public');
-const WANTED = new Set(['user', 'assistant', 'system', 'ai-title', 'summary']);
+const WANTED = new Set(['user', 'assistant', 'system', 'ai-title', 'custom-title', 'summary']);
+const SESS_DIR = process.env.CLAUDE_SESSIONS_DIR || path.join(os.homedir(), '.claude', 'sessions');
+// Terminal control (focus / answer) is only offered to a browser on this machine.
+const LOOPBACK = /^(127\.|::1$|localhost$)/.test(HOST);
+const CONTROL = process.env.ROBOT_OFFICE_CONTROL === '0' ? false : LOOPBACK || process.env.ROBOT_OFFICE_CONTROL === '1';
+const TOKEN = crypto.randomBytes(18).toString('hex');
 
 /** sessionId → session state */
 const sessions = new Map();
 /** set of encoded project dir names that have a live `claude` process */
 let liveDirs = new Map(); // encodedDir → count of processes
+/** running Claude Code processes, from ~/.claude/sessions/<pid>.json: sessionId → { pid, name, nameSource, status, cwd } */
+let procs = new Map();
 
 const encodeDir = (cwd) => cwd.replace(/[^a-zA-Z0-9]/g, '-');
 
@@ -37,6 +46,7 @@ function newSession(file, dirName) {
     rootCwd: null,
     branch: null,
     title: null,
+    customTitle: null,
     turnActive: false,
     pending: new Map(), // tool_use id → {name, detail, ts}
     lastTool: null,
@@ -52,6 +62,12 @@ function newSession(file, dirName) {
     events: [],          // recent conversation events
     lastSayTs: 0,
     owner: null,         // for sub-agent transcripts: { session, worker }
+    // "where was I?" recap + readable history
+    hist: [],            // [{ k: 'you'|'claude'|'step'|'ask'|'note', text, tool?, ts }]
+    goal: null, lastPrompt: null, lastPromptTs: 0, lastAnswer: null, lastAnswerTs: 0,
+    files: new Map(),    // path → { n, ts }
+    todos: null,         // [{ text, status }]
+    turnStartTs: 0,
   };
 }
 
@@ -99,6 +115,55 @@ function toolDetail(name, input = {}) {
   } catch { return ''; }
 }
 
+// ---------- readable history ----------
+const HIST_MAX = 120;
+function addHist(s, e, ts) {
+  if (s.owner) return;
+  const last = s.hist[s.hist.length - 1];
+  if (last && last.k === e.k && last.text === e.text && last.tool === e.tool) return; // re-read duplicates
+  s.hist.push({ ...e, ts: ts || 0 });
+  if (s.hist.length > HIST_MAX) s.hist.splice(0, s.hist.length - HIST_MAX);
+}
+function promptText(content) {
+  const parts = typeof content === 'string' ? [content] : Array.isArray(content) ? content.filter((c) => c && c.type === 'text').map((c) => c.text || '') : [];
+  let t = parts.join('\n');
+  if (/^\s*<(task-notification|local-command|command-|bash-|system)/.test(t) || /^\s*\[Request interrupted/.test(t)) return '';
+  t = t.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').replace(/<(command|local-command)[^>]*>[\s\S]*?<\/\1[^>]*>/g, '').trim();
+  if (Array.isArray(content) && content.some((c) => c && c.type === 'image')) t = (t ? t + ' ' : '') + '🖼️';
+  return t.length > 4000 ? t.slice(0, 3999) + '…' : t;
+}
+const cap = (t, n) => { t = String(t || '').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+// one plain-language line per tool step
+function stepText(name, input = {}) {
+  const base = (p) => path.basename(String(p || ''));
+  switch (name) {
+    case 'Bash': return input.description ? cap(input.description, 90) : 'Ran ' + cap(input.command, 80);
+    case 'Edit': case 'MultiEdit': return 'Edited ' + base(input.file_path);
+    case 'Write': return 'Wrote ' + base(input.file_path);
+    case 'NotebookEdit': return 'Edited ' + base(input.notebook_path);
+    case 'Read': return 'Read ' + base(input.file_path);
+    case 'Grep': return `Searched for “${cap(input.pattern, 40)}”`;
+    case 'Glob': return `Looked for ${cap(input.pattern, 40)}`;
+    case 'WebSearch': return `Searched the web: ${cap(input.query, 60)}`;
+    case 'WebFetch': return 'Opened ' + cap(String(input.url || '').replace(/^https?:\/\//, ''), 60);
+    case 'Agent': case 'Task': return 'Sent a worker: ' + cap(input.description || input.subagent_type, 60);
+    case 'TodoWrite': return 'Updated the to-do list';
+    case 'AskUserQuestion': return 'Asked you a question';
+    case 'SendMessage': return 'Messaged ' + cap(input.to, 30);
+    case 'Skill': return 'Used skill ' + cap(input.skill, 40);
+    default: { const d = toolDetail(name, input); return (name.startsWith('mcp__') ? name.split('__').slice(1).join(' › ') : name) + (d ? ': ' + d : ''); }
+  }
+}
+
+// what a pending tool would need from you, for the "needs you" card
+function askInfo(name, input) {
+  try {
+    if (name === 'AskUserQuestion') return { kind: 'question', questions: (input.questions || []).slice(0, 4).map((q) => ({ question: short(q.question, 240), header: short(q.header, 30), multiSelect: !!q.multiSelect, options: (q.options || []).slice(0, 6).map((o) => ({ label: short(o.label, 80), desc: short(o.description, 140) })) })) };
+    const what = name === 'Bash' ? input.command : input.file_path || input.notebook_path || input.url || input.query || input.pattern || input.path || input.description || '';
+    return { kind: 'permission', tool: name, what: short(what, 300) };
+  } catch { return null; }
+}
+
 function isRealPrompt(content) {
   if (typeof content === 'string') {
     const t = content.trimStart();
@@ -117,6 +182,7 @@ function applyRecord(s, r) {
   const ts = r.timestamp ? Date.parse(r.timestamp) : 0;
   if (r.cwd) { s.cwd = r.cwd; if (!s.rootCwd && encodeDir(r.cwd) === s.dirName) s.rootCwd = r.cwd; }
   if (r.gitBranch) s.branch = r.gitBranch;
+  if (r.type === 'custom-title' && r.customTitle) { s.customTitle = r.customTitle; return; }
   if (r.type === 'ai-title' && r.aiTitle) { s.title = r.aiTitle; return; }
   if (r.type === 'summary' && r.summary && !s.title) { s.title = r.summary; return; }
   if (r.isSidechain && !s.owner) { if (ts) s.lastEventTs = Math.max(s.lastEventTs, ts); return; }
@@ -126,6 +192,12 @@ function applyRecord(s, r) {
     if (Array.isArray(c)) {
       for (const item of c) {
         if (item && item.type === 'tool_result') {
+          const was = s.pending.get(item.tool_use_id);
+          const rtxt = Array.isArray(item.content) ? (item.content.find((x) => x && x.type === 'text') || {}).text : item.content;
+          if (was && was.name === 'AskUserQuestion' && /answered/i.test(String(rtxt || ''))) {
+            const ans = String(rtxt).match(/"[^"]*"="[^"]*"/g);
+            addHist(s, { k: 'you', text: ans ? ans.map((a) => a.split('"="')[1].replace(/"$/, '')).join(' · ') : 'Answered' }, ts);
+          } else if (item.is_error && /doesn't want to proceed|rejected|denied/i.test(String(rtxt || ''))) addHist(s, { k: 'note', text: 'You said no to: ' + (was ? stepText(was.name, was.input) : 'a step') }, ts);
           s.pending.delete(item.tool_use_id);
           const w = s.workers.get(item.tool_use_id);
           if (w) {
@@ -144,6 +216,9 @@ function applyRecord(s, r) {
       }
     }
     if (!r.isMeta && isRealPrompt(c)) {
+      const txt = promptText(c);
+      if (txt && !s.owner) { if (!s.goal && s.fromStart) s.goal = txt; s.lastPrompt = txt; s.lastPromptTs = ts; addHist(s, { k: 'you', text: txt }, ts); }
+      s.turnStartTs = ts || Date.now();
       s.turnActive = true; s.pending.clear(); s.turns++;
       s.lastKind = 'thinking'; s.lastTool = null; s.lastToolDetail = null;
     }
@@ -158,7 +233,15 @@ function applyRecord(s, r) {
         if (!item) continue;
         if (item.type === 'tool_use') {
           const detail = toolDetail(item.name, item.input);
-          s.pending.set(item.id, { name: item.name, detail, ts: ts || Date.now() });
+          s.pending.set(item.id, { name: item.name, detail, ts: ts || Date.now(), ask: askInfo(item.name, item.input || {}), input: item.name === 'AskUserQuestion' ? null : item.input });
+          if (!s.owner) {
+            const inp0 = item.input || {};
+            if (item.name === 'AskUserQuestion') addHist(s, { k: 'ask', text: ((inp0.questions || [])[0] || {}).question || 'Question' }, ts);
+            else if (!/^(ToolSearch|TaskStop|TaskOutput|BashOutput|ScheduleWakeup)$/.test(item.name)) addHist(s, { k: 'step', tool: item.name, text: stepText(item.name, inp0) }, ts);
+            const fp = /^(Edit|MultiEdit|Write|NotebookEdit)$/.test(item.name) && (inp0.file_path || inp0.notebook_path);
+            if (fp) { const f = s.files.get(fp) || { n: 0, ts: 0 }; f.n++; f.ts = ts || Date.now(); s.files.set(fp, f); }
+            if (item.name === 'TodoWrite' && Array.isArray(inp0.todos)) s.todos = inp0.todos.slice(0, 20).map((t) => ({ text: cap(t.content || t.activeForm, 120), status: t.status || 'pending' }));
+          }
           s.lastTool = item.name; s.lastToolDetail = detail; s.lastKind = 'tool'; s.toolCount++;
           const inp = item.input || {};
           if ((item.name === 'Agent' || item.name === 'Task') && !s.owner) {
@@ -180,6 +263,7 @@ function applyRecord(s, r) {
           s.lastKind = 'text';
           const txt = firstSentence(item.text);
           if (txt.length > 8 && ts - s.lastSayTs > 6000) { s.lastSayTs = ts; pushEvent(s, { kind: 'say', text: txt }, ts); }
+          if (!s.owner && item.text && item.text.trim()) { const full = cap(item.text, 6000); s.lastAnswer = full; s.lastAnswerTs = ts; addHist(s, { k: 'claude', text: full }, ts); }
           if (s.owner) s.lastText = item.text;
         }
       }
@@ -202,6 +286,7 @@ function readNew(s, size) {
   let start = s.offset;
   let skipFirst = false;
   if (start === 0 && size > TAIL_BYTES) { start = size - TAIL_BYTES; skipFirst = true; }
+  if (s.offset === 0) s.fromStart = !skipFirst;
   const len = size - start;
   const buf = Buffer.alloc(len);
   let fd;
@@ -250,10 +335,30 @@ function scan() {
       seen.add(newestForDir.id);
     }
   }
+  // every running claude process keeps its session in the office, however quiet
+  for (const [sid, p] of procs) {
+    if (seen.has(sid)) continue;
+    const file = findTranscript(sid, p.cwd);
+    if (!file) continue;
+    let st; try { st = fs.statSync(file); } catch { continue; }
+    track(sid, file, path.basename(path.dirname(file)), st, now); seen.add(sid);
+  }
   for (const [id, s] of sessions) {
-    const live = liveDirs.has(s.dirName) && isNewestInDir(s);
+    const live = procs.has(id) || (liveDirs.has(s.dirName) && isNewestInDir(s));
     if (!seen.has(id) || (now - s.mtime > ACTIVE_WINDOW_MS && !live)) sessions.delete(id);
   }
+}
+
+const transcriptCache = new Map();
+function findTranscript(sid, cwd) {
+  if (transcriptCache.has(sid)) return transcriptCache.get(sid);
+  let file = cwd ? path.join(CLAUDE_DIR, encodeDir(cwd), sid + '.jsonl') : null;
+  if (!file || !fs.existsSync(file)) {
+    file = null;
+    try { for (const d of fs.readdirSync(CLAUDE_DIR)) { const f = path.join(CLAUDE_DIR, d, sid + '.jsonl'); if (fs.existsSync(f)) { file = f; break; } } } catch {}
+  }
+  if (file) transcriptCache.set(sid, file);
+  return file;
 }
 
 function isNewestInDir(s) {
@@ -305,6 +410,10 @@ function scanWorkers(s, now) {
 }
 
 function statusOf(s, now) {
+  const p = !s.owner && procs.get(s.id);
+  if (p && p.status === 'waiting') return 'waiting';
+  if (p && p.status === 'idle') return 'idle';
+  if (p && p.status === 'busy') return 'working';
   const quiet = now - Math.max(s.lastWriteTs || 0, s.lastEventTs || 0, s.mtime || 0);
   if (!s.turnActive) return 'idle';
   if (quiet > STALE_WORK_MS) return 'idle';
@@ -316,6 +425,30 @@ function statusOf(s, now) {
     if (oldest.name === 'Bash' && quiet > 45 * 1000) return 'waiting';
   }
   return 'working';
+}
+
+function recapOf(s) {
+  const files = [...s.files].sort((a, b) => b[1].ts - a[1].ts);
+  const steps = s.hist.filter((h) => h.k === 'step' && h.ts >= (s.turnStartTs || 0)).slice(-5).map((h) => ({ tool: h.tool, text: h.text }));
+  const todos = s.todos ? { done: s.todos.filter((t) => t.status === 'completed').length, total: s.todos.length, current: (s.todos.find((t) => t.status === 'in_progress') || {}).text || null, items: s.todos } : null;
+  return {
+    goal: cap(s.goal, 280), lastPrompt: s.lastPrompt && s.lastPrompt !== s.goal ? cap(s.lastPrompt, 280) : null, lastPromptTs: s.lastPromptTs,
+    lastAnswer: cap(s.lastAnswer, 700), lastAnswerTs: s.lastAnswerTs, turnStartTs: s.turnStartTs, turnEndedTs: s.turnEndedTs, turnActive: s.turnActive,
+    steps, files: files.slice(0, 8).map(([p, f]) => ({ name: path.basename(p), path: p, n: f.n })), fileCount: files.length, todos,
+  };
+}
+
+// the name Claude Code shows for the session: /rename > its own name > AI title > summary
+function sessionName(s) {
+  const p = procs.get(s.id);
+  if (s.customTitle) return s.customTitle;
+  if (p && p.name && p.nameSource !== 'derived') return p.name;
+  return s.title || (p && p.name) || null;
+}
+function askOf(s) {
+  let oldest = null;
+  for (const p of s.pending.values()) if (p.ask && (!oldest || p.ts < oldest.ts || p.ask.kind === 'question')) oldest = p;
+  return oldest ? oldest.ask : null;
 }
 
 function projectName(s) {
@@ -366,7 +499,12 @@ function snapshot() {
       cwd: s.rootCwd || s.cwd,
       branch: s.branch,
       title: s.title,
+      name: sessionName(s),
       status,
+      ask: status === 'waiting' ? askOf(s) : null,
+      recap: recapOf(s),
+      pid: (procs.get(s.id) || {}).pid || null,
+      control: CONTROL && procs.has(s.id) ? (controlCache.get(s.id) || null) : null,
       tool,
       detail,
       subagents,
@@ -382,10 +520,33 @@ function snapshot() {
   return { now, sessions: list };
 }
 
-// ---- live process detection (macOS / Linux): which dirs have a running `claude` CLI ----
+// ---- live process detection ----
+// Claude Code writes ~/.claude/sessions/<pid>.json for every running session (id, name, status).
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+function readProcs() {
+  let files; try { files = fs.readdirSync(SESS_DIR).filter((f) => /^\d+\.json$/.test(f)); } catch { procs = new Map(); return; }
+  const m = new Map();
+  for (const f of files) {
+    let d; try { d = JSON.parse(fs.readFileSync(path.join(SESS_DIR, f), 'utf8')); } catch { continue; }
+    if (!d || !d.sessionId || !d.pid || !alive(d.pid)) continue;
+    m.set(d.sessionId, { pid: d.pid, name: d.name || null, nameSource: d.nameSource || null, status: d.status || null, cwd: d.cwd || null });
+  }
+  procs = m;
+}
+// what each running session's terminal supports (focus / answer), refreshed in the background
+const controlCache = new Map();
+async function refreshControl() {
+  if (!CONTROL) return;
+  for (const [sid, p] of procs) {
+    const h = await term.hostOf(p.pid).catch(() => null);
+    controlCache.set(sid, term.capabilities(h));
+  }
+  for (const sid of controlCache.keys()) if (!procs.has(sid)) controlCache.delete(sid);
+}
+// older Claude Code versions without session files: which folders have a running `claude`
 function detectLive() {
-  execFile('pgrep', ['-x', 'claude'], (err, out) => {
-    const pids = String(out || '').trim().split(/\s+/).filter(Boolean);
+  execFile('ps', ['-axo', 'pid=,comm='], (err, out) => {
+    const pids = String(out || '').split('\n').map((l) => /^\s*(\d+)\s+(.*)$/.exec(l)).filter((m) => m && path.basename(m[2]) === 'claude').map((m) => m[1]);
     if (!pids.length) { liveDirs = new Map(); return; }
     execFile('lsof', ['-a', '-d', 'cwd', '-p', pids.join(','), '-Fn'], (err2, out2) => {
       const m = new Map();
@@ -408,6 +569,39 @@ function broadcast(force) {
   for (const res of clients) res.write(`data: ${payload}\n\n`);
 }
 
+// ---- terminal control: /api/term/{screen,focus,choose,reply} ----
+// Only for a page this server served (secret token), on this machine (Host check stops DNS rebinding,
+// Origin check stops other websites), and only for sessions with a running process.
+function sendJson(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); }
+const hostOk = (h) => new RegExp(`^(localhost|127\\.0\\.0\\.1|\\[::1\\]):${PORT}$`).test(h || '') || (!LOOPBACK && CONTROL);
+function handleControl(req, res, url) {
+  if (!CONTROL) return sendJson(res, 403, { ok: false, error: 'Terminal control is off.' });
+  if (!hostOk(req.headers.host)) return sendJson(res, 403, { ok: false, error: 'Bad host.' });
+  const origin = req.headers.origin; if (origin && origin !== `http://${req.headers.host}`) return sendJson(res, 403, { ok: false, error: 'Bad origin.' });
+  const tok = String(req.headers['x-ro-token'] || '');
+  if (tok.length !== TOKEN.length || !crypto.timingSafeEqual(Buffer.from(tok), Buffer.from(TOKEN))) return sendJson(res, 403, { ok: false, error: 'Reload the page.' });
+  const action = url.pathname.slice('/api/term/'.length);
+  const go = async (body) => {
+    const p = procs.get(String(body.id || ''));
+    if (!p) return sendJson(res, 404, { ok: false, error: 'That session isn’t running any more.' });
+    const h = await term.hostOf(p.pid);
+    let out;
+    if (action === 'screen') { const r = await term.readScreen(h); out = r.ok ? { ok: true, dialog: term.parseDialog(r.text) } : r; }
+    else if (req.method !== 'POST') return sendJson(res, 405, { ok: false });
+    else if (action === 'focus') out = await term.focus(h);
+    else if (action === 'choose') out = await term.choose(h, Number(body.index));
+    else if (action === 'reply') out = await term.reply(h, body.text);
+    else return sendJson(res, 404, { ok: false });
+    if (action !== 'screen') console.log(`  ⌨  ${action} → session ${String(body.id).slice(0, 8)} (${out.ok ? 'ok' : out.error})`);
+    sendJson(res, out.ok ? 200 : 409, out);
+  };
+  if (req.method === 'GET') { go(Object.fromEntries(url.searchParams)).catch((e) => sendJson(res, 500, { ok: false, error: e.message })); return; }
+  if (req.method !== 'POST') return sendJson(res, 405, { ok: false });
+  if (!/^application\/json/.test(req.headers['content-type'] || '')) return sendJson(res, 415, { ok: false });
+  let raw = ''; req.on('data', (c) => { raw += c; if (raw.length > 20000) req.destroy(); });
+  req.on('end', () => { let b; try { b = JSON.parse(raw); } catch { return sendJson(res, 400, { ok: false }); } go(b).catch((e) => sendJson(res, 500, { ok: false, error: e.message })); });
+}
+
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 
 const server = http.createServer((req, res) => {
@@ -419,6 +613,13 @@ const server = http.createServer((req, res) => {
     req.on('close', () => clients.delete(res));
     return;
   }
+  if (url.pathname.startsWith('/api/term/')) { handleControl(req, res, url); return; }
+  if (url.pathname === '/api/session') {
+    if (LOOPBACK && !hostOk(req.headers.host)) return sendJson(res, 403, { ok: false, error: 'Bad host.' });
+    const s = sessions.get(url.searchParams.get('id') || '');
+    if (!s) return sendJson(res, 404, { ok: false, error: 'No such session.' });
+    return sendJson(res, 200, { ok: true, hist: s.hist.slice(-80) });
+  }
   if (url.pathname === '/api/state') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(snapshot()));
@@ -429,14 +630,18 @@ const server = http.createServer((req, res) => {
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); res.end(); return; }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); res.end('not found'); return; }
+    if (p === '/index.html' && CONTROL) data = Buffer.from(String(data).replace('</head>', `<meta name="ro-token" content="${TOKEN}">\n</head>`));
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(data);
   });
 });
 
+readProcs();
 detectLive();
 scan();
-setInterval(() => { scan(); broadcast(false); }, 1000);
+refreshControl();
+setInterval(() => { readProcs(); scan(); broadcast(false); }, 1000);
+setInterval(refreshControl, 5000);
 setInterval(() => broadcast(true), 10000); // keepalive + refresh relative timers
 setInterval(detectLive, 10000);
 

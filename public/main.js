@@ -40,6 +40,8 @@ window.addEventListener('mouseup', (e) => {
   drag = null;
 });
 function handleClick(e) {
+  const rc0 = view.getBoundingClientRect(); const edge = edgeAt(e.clientX - rc0.left, e.clientY - rc0.top);
+  if (edge) { openRobot(edge); return; }
   const r = robotAt(e);
   if (r) { selectedId = r.id === selectedId ? null : r.id; renderPanel(true); return; }
   const sel = robots.get(selectedId);
@@ -56,7 +58,7 @@ view.addEventListener('mousemove', (e) => {
   const rect = view.getBoundingClientRect(); mouseWorld = toWorld(e.clientX - rect.left, e.clientY - rect.top);
   const r = robotAt(e); hoverId = r ? r.id : null;
   const sel = robots.get(selectedId);
-  view.style.cursor = drag?.moved ? 'grabbing' : r ? 'pointer' : sel ? (sel.busy ? 'not-allowed' : 'crosshair') : 'grab';
+  view.style.cursor = drag?.moved ? 'grabbing' : r || edgeAt(e.clientX - rect.left, e.clientY - rect.top) ? 'pointer' : sel ? (sel.busy ? 'not-allowed' : 'crosshair') : 'grab';
 });
 view.addEventListener('mouseleave', () => { mouseWorld = null; hoverId = null; });
 view.addEventListener('wheel', (e) => {
@@ -86,7 +88,7 @@ function applySessions(list) {
   const upsert = (s) => {
     ids.add(s.id);
     const r = robots.get(s.id);
-    if (r) { if (r.gone && !r.dead) r.gone = false; r.setSession(s, t); }
+    if (r) { const prev = r.sess.status; if (r.gone && !r.dead) r.gone = false; r.setSession(s, t); if (prev !== s.status) noteTransition(r, prev, s.status); }
     else robots.set(s.id, new Robot(s, t));
   };
   for (const s of list) {
@@ -139,6 +141,36 @@ function connect() {
 }
 
 // ---------------- demo mode ----------------
+let demoSessions = [];
+const DEMO_ASKS = [
+  { kind: 'permission', tool: 'Bash', what: 'npm run db:migrate -- --env staging' },
+  { kind: 'permission', tool: 'Edit', what: 'src/auth/session.ts' },
+  { kind: 'question', questions: [{ question: 'Which approach do you prefer for the cache?', options: [{ label: 'Redis', desc: 'Shared across instances' }, { label: 'In-memory LRU', desc: 'Simplest, per instance' }] }] },
+];
+const DEMO_PROMPTS = ['Can you fix the redirect loop after login? It bounces between /login and /home.', 'Add cursor pagination to GET /orders, keep the old offset param working.', 'The settings screen is a mess — split it into smaller views.', 'Training is bottlenecked on the data loader, can you speed it up?', 'Clean up the unused VPC resources in staging.', 'Write e2e tests for checkout.', 'Polish dark mode: contrast on cards and the nav bar.', 'CI cache keeps missing, make it faster.', 'Plan the move to Postgres 17.'];
+const DEMO_ANSWERS = ['Fixed it. The token refresh raced the redirect, so `/home` saw an expired session and bounced back.\n\n- Moved the refresh before the guard\n- Added a test for the race\n\nAll **42 tests** pass.', 'Pagination is in. `GET /orders?cursor=…` returns `next_cursor`; the old `offset` still works and logs a deprecation warning.', 'Split settings into 4 views (Account, Notifications, Privacy, Appearance). No behaviour changes; snapshots updated.', 'The loader was decoding images on the main process. Moved decoding into 8 workers — **3.1× faster** per epoch.', 'Found 11 unused resources. I removed 9 and left 2 that are still referenced by the legacy NAT gateway — want me to remove those too?'];
+const DEMO_FILES = ['App.tsx', 'auth.ts', 'routes.ts', 'session.ts', 'orders.py', 'schema.sql', 'SettingsView.swift', 'loader.py', 'main.tf', 'ci.yml', 'theme.css'];
+function demoRecap(s) {
+  const steps = s._hist.filter((h) => h.k === 'step' && h.ts >= s._turnStart).slice(-5);
+  const files = [...s._files].map(([name, n]) => ({ name, path: '~/code/' + s.project + '/src/' + name, n }));
+  const total = 4, done = Math.min(total, Math.floor(steps.length / 2));
+  return { goal: s._goal, lastPrompt: s._lastPrompt !== s._goal ? s._lastPrompt : null, lastPromptTs: s._lastPromptTs, lastAnswer: s._lastAnswer, lastAnswerTs: s._lastAnswerTs,
+    turnStartTs: s._turnStart, turnEndedTs: s._turnEnd, turnActive: s.status !== 'idle', steps, files, fileCount: files.length,
+    todos: s.status === 'idle' ? null : { done, total, items: ['Reproduce the problem', 'Find the cause', 'Make the change', 'Run the tests'].map((text, i) => ({ text, status: i < done ? 'completed' : i === done ? 'in_progress' : 'pending' })) } };
+}
+function demoHist(id) { const s = demoSessions.find((x) => x.id === id); return s ? s._hist.slice(-80) : []; }
+function demoTerm(action, body) {
+  const s = demoSessions.find((x) => x.id === body.id); if (!s) return { ok: false, error: 'Nothing to answer.' };
+  if (!s.ask && action === 'reply') { s._hist.push({ k: 'you', text: body.text, ts: Date.now() }); s._lastPrompt = body.text; s._lastPromptTs = Date.now(); if (s.status === 'idle') { s.status = 'working'; s._turnStart = Date.now(); s._next = rnd(15, 25); } return { ok: true }; }
+  if (!s.ask) return { ok: false, error: 'Nothing to answer.' };
+  if (action === 'screen') return s.ask.kind === 'question'
+    ? { ok: true, dialog: { prompt: s.ask.questions[0].question, options: [...s.ask.questions[0].options, { label: 'Type something.', desc: '' }], selected: 0 } }
+    : { ok: true, dialog: { prompt: 'Do you want to proceed?', options: [{ label: 'Yes', desc: '' }, { label: `Yes, and don’t ask again for ${s.ask.tool} this session`, desc: '' }, { label: 'No, and tell Claude what to do differently (esc)', desc: '' }], selected: 0 } };
+  if (action === 'focus') return { ok: true };
+  s._hist.push({ k: 'you', text: action === 'reply' ? body.text : 'Picked option ' + (Number(body.index) + 1), ts: Date.now() });
+  s.status = 'working'; s.ask = null; s._next = rnd(10, 20);
+  return { ok: true };
+}
 function startDemo() {
   const projects = [['web-dashboard', 3], ['api-server', 2], ['ios-app', 1], ['ml-pipeline', 2], ['infra', 1]];
   const tools = [['Edit', 'App.tsx'], ['Read', 'routes.ts'], ['Bash', 'npm test'], ['Grep', 'useEffect'], ['Write', 'schema.sql'], ['WebFetch', 'docs.python.org'], ['Agent', 'Explore codebase'], ['_thinking', null], ['_writing', null], ['TodoWrite', 'updating todos'], ['Glob', '**/*.swift']];
@@ -146,26 +178,35 @@ function startDemo() {
   const tasks = [['Explore', 'Map the auth module'], ['general-purpose', 'Write unit tests for the parser'], ['code-reviewer', 'Review the diff for bugs'], ['Explore', 'Find all API call sites'], ['Plan', 'Draft a migration plan'], ['general-purpose', 'Profile the slow endpoint']];
   const says = ['I’ll start by reading the failing test.', 'Found it — the token refresh races the redirect.', 'Running the suite again to confirm.', 'Let me split this into two smaller changes.', 'That should fix the flaky build.'];
   const reports = ['Auth flow mapped, 3 entry points.', 'Added 14 tests, all green.', 'Found 2 bugs, details in the summary.', 'Found 23 call sites across 9 files.', 'Plan ready: 4 steps, no downtime.', 'Endpoint is N+1 querying users.'];
-  const sess = []; let n = 0, seq = 1e6;
-  for (const [p, c] of projects) for (let i = 0; i < c; i++) sess.push({ id: 'demo-' + p + '-' + i, project: p, projectKey: '-demo-' + p, cwd: '~/code/' + p, branch: pick(['main', 'feat/' + p.split('-')[0], 'fix/bug-' + (100 + n)]), title: titles[n++ % titles.length], status: Math.random() < 0.5 ? 'working' : 'idle', tool: null, detail: null, subagents: 0, workers: [], events: [], turns: 3 + n, toolCount: 20 + n * 7, live: true, lastActivity: Date.now(), _next: rnd(4, 16), _tnext: 0, _wk: 0 });
+  const sess = []; let n = 0, seq = 1e6; demoSessions = sess;
+  const say = (s, k, text, extra) => { s._hist.push({ k, text, ts: Date.now(), ...extra }); if (k === 'claude') { s._lastAnswer = text; s._lastAnswerTs = Date.now(); } };
+  for (const [p, c] of projects) for (let i = 0; i < c; i++) sess.push({ id: 'demo-' + p + '-' + i, project: p, projectKey: '-demo-' + p, cwd: '~/code/' + p, branch: pick(['main', 'feat/' + p.split('-')[0], 'fix/bug-' + (100 + n)]), title: titles[n % titles.length], name: titles[n++ % titles.length], status: Math.random() < 0.5 ? 'working' : 'idle', tool: null, detail: null, subagents: 0, workers: [], events: [], turns: 3 + n, toolCount: 20 + n * 7, live: true, lastActivity: Date.now(), _next: rnd(4, 16), _tnext: 0, _wk: 0 });
+  for (const s of sess) {
+    const i = sess.indexOf(s); s._goal = DEMO_PROMPTS[i % DEMO_PROMPTS.length]; s._lastPrompt = s._goal; s._lastPromptTs = Date.now() - rnd(5, 40) * 60000;
+    s._hist = [{ k: 'you', text: s._goal, ts: s._lastPromptTs }]; s._files = new Map(); s._turnStart = s._lastPromptTs; s._turnEnd = 0;
+    for (let j = 0; j < 3; j++) { const f = pick(DEMO_FILES); s._files.set(f, (s._files.get(f) || 0) + 1); s._hist.push({ k: 'step', tool: 'Edit', text: 'Edited ' + f, ts: s._lastPromptTs + j * 20000 }); }
+    if (s.status === 'idle') { s._hist.push({ k: 'claude', text: DEMO_ANSWERS[i % DEMO_ANSWERS.length], ts: s._lastPromptTs + 90000 }); s._lastAnswer = DEMO_ANSWERS[i % DEMO_ANSWERS.length]; s._lastAnswerTs = s._lastPromptTs + 90000; s._turnEnd = s._lastAnswerTs; }
+  }
   let last = performance.now() / 1000;
   setInterval(() => {
     const now = performance.now() / 1000, dt = now - last; last = now;
     for (const s of sess) {
       s._next -= dt; s._tnext -= dt; s.events = s.events.filter((e) => Date.now() - e.ts < 30000);
       if (s._next <= 0) {
-        if (s.status === 'idle') { s.status = 'working'; s._next = rnd(25, 50); s.turns++; }
-        else if (s.status === 'working' && Math.random() < 0.15) { s.status = 'waiting'; s._next = rnd(4, 8); s.events.push({ seq: ++seq, ts: Date.now(), kind: 'ask', from: s.id, to: 'user', text: pick(['Should I also update the docs?', 'OK to run the migration on staging?', 'Which approach do you prefer?']) }); }
-        else if (!s.workers.some((w) => w.status !== 'done')) { s.status = 'idle'; s._next = rnd(35, 90); s.tool = null; s.detail = null; }
+        if (s.status === 'idle') { s.status = 'working'; s._next = rnd(25, 50); s.turns++; s._lastPrompt = pick(['Thanks! Can you also add a test for that?', 'Looks good — now update the docs.', 'Can you double-check the edge cases?', 'Ship it, then clean up the logging.']); s._lastPromptTs = Date.now(); s._turnStart = Date.now(); say(s, 'you', s._lastPrompt); }
+        else if (s.status === 'working' && Math.random() < 0.15) { s.status = 'waiting'; s._next = rnd(40, 70); s.ask = pick(DEMO_ASKS); s.control = { focus: true, answer: true, app: 'Terminal' }; s.events.push({ seq: ++seq, ts: Date.now(), kind: 'ask', from: s.id, to: 'user', text: pick(['Should I also update the docs?', 'OK to run the migration on staging?', 'Which approach do you prefer?']) }); }
+        else if (s.status === 'waiting') { s.status = 'working'; s.ask = null; s._next = rnd(10, 20); }
+        else if (!s.workers.some((w) => w.status !== 'done')) { say(s, 'claude', pick(DEMO_ANSWERS)); s._turnEnd = Date.now(); s.status = 'idle'; s._next = rnd(35, 90); s.tool = null; s.detail = null; }
         else s._next = 5;
       }
       if (s.status === 'working' && s._tnext <= 0) {
         const [tl, d] = pick(tools); s.tool = tl; s.detail = d; s._tnext = rnd(3, 6); s.toolCount++; s.lastActivity = Date.now();
+        if (!tl.startsWith('_')) { const label = { Edit: 'Edited', Write: 'Wrote', Read: 'Read', Bash: 'Ran', Grep: 'Searched for', WebFetch: 'Opened', Glob: 'Looked for', TodoWrite: 'Updated the to-do list', Agent: 'Sent a worker:' }[tl] || tl; s._hist.push({ k: 'step', tool: tl, text: tl === 'TodoWrite' ? label : `${label} ${d || ''}`.trim(), ts: Date.now() }); if (/^(Edit|Write)$/.test(tl) && d) s._files.set(d, (s._files.get(d) || 0) + 1); }
         if (tl === 'Agent' && s.workers.filter((w) => w.status !== 'done').length < 3) {
           const k = 'w' + (++s._wk) + '-' + s.id; const [type, desc] = pick(tasks); const ri = (Math.random() * 6) | 0;
           s.workers.push({ key: k, agentId: 'ag' + k, type, description: desc, status: 'working', tool: '_thinking', detail: null, toolCount: 0, _end: now + rnd(25, 50), _report: reports[ri] });
           s.events.push({ seq: ++seq, ts: Date.now(), kind: 'delegate', from: s.id, toWorker: k, text: desc });
-        } else if (Math.random() < 0.25) s.events.push({ seq: ++seq, ts: Date.now(), kind: 'say', from: s.id, text: pick(says) });
+        } else if (Math.random() < 0.25) { const line = pick(says); s.events.push({ seq: ++seq, ts: Date.now(), kind: 'say', from: s.id, text: line }); say(s, 'claude', line); }
       }
       for (const w of s.workers) {
         if (w.status === 'working' && now > w._end) { w.status = 'done'; w._gone = now + 30; s.events.push({ seq: ++seq, ts: Date.now(), kind: 'report', fromWorker: w.key, to: s.id, text: w._report }); }
@@ -173,6 +214,7 @@ function startDemo() {
       }
       s.workers = s.workers.filter((w) => !(w._gone && now > w._gone));
     }
+    for (const s of sess) { if (s._hist.length > 120) s._hist.splice(0, s._hist.length - 120); s.recap = demoRecap(s); }
     applySessions(sess.map((s) => ({ ...s, workers: s.workers.map((w) => ({ ...w })), events: s.events.slice() })));
   }, 1000);
 }
@@ -267,6 +309,10 @@ function pixTail(c, tx, ty, u, bg, bd) {
 function outlinedText(c, text, x, y, fill, stroke = OUT, lw = 3) { c.lineJoin = 'round'; c.lineWidth = lw; c.strokeStyle = stroke; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y); }
 
 function drawOverlay(t) {
+  drawOverlayInner(t);
+  const s = cam.s, u = Math.max(1, Math.round(s * 0.75)); drawAttention(ctx, t, s, u);
+}
+function drawOverlayInner(t) {
   const s = cam.s; const c = ctx; const u = s > 2.4 ? 3 : 2;
   c.textBaseline = 'middle'; c.textAlign = 'center';
   // room titles (outlined pixel text, like map names in an RPG)
@@ -285,7 +331,8 @@ function drawOverlay(t) {
   for (const pod of pods) {
     const [sx, sy] = toScreen(pod.x * TS + 64, (pod.y + 2) * TS + 5);
     if (!pod.project) { c.globalAlpha = 0.35; outlinedText(c, 'open pod', sx, sy, '#e8ecf5', OUT, 3); c.globalAlpha = 1; continue; }
-    const label = fitText(c, pod.label, 60 * s + 40); const w = c.measureText(label).width + pf * 2, h = pf * 1.35;
+    const lead = robots.get(pod.project), name = (lead && (lead.sess.name || lead.sess.title)) || pod.label;
+    const label = fitText(c, name, 96 * s + 20); const w = c.measureText(label).width + pf * 2, h = pf * 1.35;
     pixBox(c, sx - w / 2, sy - h / 2, w, h, { u, grad: ['#8a5634', '#6b4026'], border: '#d9a46c', shine: 'rgba(255,220,170,0.35)' });
     c.fillStyle = `hsl(${pod.hue},85%,62%)`; c.fillRect(Math.round(sx - w / 2 + pf * 0.45), Math.round(sy - pf * 0.25), Math.round(pf * 0.5), Math.round(pf * 0.5));
     outlinedText(c, label, sx + pf * 0.3, sy + 1, '#fff6e0', '#3a2213', 3);
@@ -297,7 +344,7 @@ function drawOverlay(t) {
     let text = null, color = '#ffffff';
     const waiting = r.status === 'waiting' && r.state === 'work';
     if (r.state === 'work' && (r.status === 'working' || r.status === 'waiting')) {
-      if (waiting) text = '? needs you';
+      if (waiting) continue; // the attention badge says it
       else { const scr = toolScreen(r.sess.tool, r.status); const nm = PRETTY[r.sess.tool] || r.sess.tool || 'working'; text = `${TOOL_ICON[scr] || '•'} ${nm}${r.sess.detail && s > 1.6 ? ' · ' + r.sess.detail : ''}`; }
     } else if (r.bubble) { text = r.bubble.text; color = r.bubble.color; }
     if (!text) continue;
@@ -444,29 +491,13 @@ function renderPanel(force) {
   const groups = new Map();
   for (const r of robots.values()) { const k = r.sess.projectKey; if (!groups.has(k)) groups.set(k, { name: r.sess.project, cwd: r.sess.cwd, hue: r.hue, list: [] }); groups.get(k).list.push(r); }
   let html = '';
-  const sel = robots.get(selectedId);
-  if (sel) {
-    const s = sel.sess, ch = sel.char, parent = sel.isWorker ? robots.get(sel.parentId) : null;
-    const workers = [...robots.values()].filter((w) => w.parentId === sel.id);
-    html += `<section class="inspector win" style="--hue:${sel.hue}">
-      <div class="insp-head"><img src="${portrait(sel)}" alt=""><div><div class="insp-name">${esc(sel.name)}</div><div class="insp-arch">${sel.isWorker ? '👷 Worker · ' + esc(s.agentType || 'agent') : esc(ch.arch.title)}</div><div class="insp-proj">${esc(s.project)}${s.branch && s.branch !== 'HEAD' ? ` <span class="branch">⎇ ${esc(s.branch)}</span>` : ''}</div></div><button class="x" data-close>X</button></div>
-      <div class="char-card"><div class="bio">${esc(ch.arch.bio)}</div>
-        <div class="likes">${ch.likes.slice(0, 5).map((l) => `<span>${esc(LIKE_LABEL[l] || l)}</span>`).join('')}</div>
-        <div class="quote">“${esc(ch.catchphrase.replace('{other}', 'someone'))}” <span class="quirk">· ${esc(QUIRK_LABEL[ch.arch.quirk] || '')}</span></div></div>
-      ${s.title ? `<div class="insp-title">${sel.isWorker ? 'Task: ' : ''}“${esc(s.title)}”</div>` : ''}
-      ${parent ? `<div class="rel">Reports to <a data-id="${esc(parent.id)}">${esc(parent.name)}</a></div>` : ''}
-      ${workers.length ? `<div class="rel">Crew: ${workers.map((w) => `<a data-id="${esc(w.id)}">👷 ${esc(w.name)}</a>`).join(' ')}</div>` : ''}
-      <div class="insp-row"><span class="chip ${sel.status}">${sel.status}</span><span class="doing">${esc(doingText(sel))}</span></div>
-      <dl>${sel.isWorker ? '' : `<dt>Prompts</dt><dd>${s.turns ?? '–'}</dd>`}<dt>Tool calls</dt><dd>${s.toolCount ?? '–'}</dd>${sel.isWorker ? '' : `<dt>Last activity</dt><dd>${s.lastActivity ? ago(s.lastActivity) : '–'}</dd>`}<dt>${sel.isWorker ? 'Agent' : 'Session'}</dt><dd class="mono">${esc(String(sel.isWorker ? (s.agentId || '–') : s.id).slice(0, 10))}</dd></dl>
-      <div class="cmd-hint ${sel.busy ? 'busy' : ''}">${sel.busy ? (sel.isWorker ? '👷 Workers stick to their assignment — can’t be moved.' : '⛔ Busy working — can’t be moved right now.') : `🕹️ Click anywhere on the map to send ${esc(sel.name)} there (furniture = use it).`}</div>
-    </section>`;
-  }
+  renderCard(force);
   for (const [k, gr] of [...groups].sort((a, b) => a[1].name.localeCompare(b[1].name))) {
     const working = gr.list.filter((r) => r.status === 'working' || r.status === 'waiting').length;
     html += `<section class="proj win" style="--hue:${gr.hue}"><header><span class="dot"></span><span class="pname" title="${esc(gr.cwd)}">${esc(gr.name)}</span><span class="pcount">${working}/${gr.list.length} busy</span></header>`;
     const mains = gr.list.filter((r) => !r.isWorker).sort((a, b) => a.name.localeCompare(b.name));
     const orphans = gr.list.filter((r) => r.isWorker && !robots.has(r.parentId));
-    const row = (r, worker) => `<button class="bot ${worker ? 'worker' : ''} ${r.id === selectedId ? 'sel' : ''}" data-id="${esc(r.id)}"><img src="${portrait(r)}" alt=""><span class="bmain"><span class="bname">${worker ? '↳ ' : ''}${esc(r.name)} <span class="btitle">${worker ? esc(r.sess.title || r.sess.agentType || '') : esc(r.char.arch.title)}</span></span><span class="bdoing">${esc(doingText(r))}</span></span><span class="chip ${r.gone ? 'idle' : r.status}">${r.gone ? 'bye' : r.status}</span></button>`;
+    const row = (r, worker) => `<button class="bot ${worker ? 'worker' : ''} ${r.id === selectedId ? 'sel' : ''}" data-id="${esc(r.id)}"><img src="${portrait(r)}" alt=""><span class="bmain"><span class="bname">${worker ? '↳ ' : ''}${esc(r.name)} <span class="btitle">${worker ? esc(r.sess.title || r.sess.agentType || '') : esc(r.char.arch.title)}</span></span>${!worker && (r.sess.name || r.sess.title) ? `<span class="bsess">“${esc(r.sess.name || r.sess.title)}”</span>` : ''}<span class="bdoing">${esc(doingText(r))}</span></span><span class="chip ${r.gone ? 'idle' : r.status}">${r.gone ? 'bye' : r.status}</span></button>`;
     for (const r of mains) { html += row(r, false); for (const w of gr.list.filter((x) => x.parentId === r.id)) html += row(w, true); }
     for (const w of orphans) html += row(w, true);
     html += `</section>`;
@@ -482,9 +513,96 @@ function renderPanel(force) {
   }
   $('panel-body').innerHTML = html;
 }
+// ---------------- "needs you" cards: focus the terminal, or answer from here ----------------
+const TOKEN = document.querySelector('meta[name="ro-token"]')?.content || null;
+const asks = new Map(); // session id → { dialog, polled, busy, msg, draft, html }
+async function termApi(action, body) {
+  if (DEMO) return demoTerm(action, body);
+  if (!TOKEN) return { ok: false, error: 'Terminal control is off on this server.' };
+  try {
+    const r = action === 'screen'
+      ? await fetch(`/api/term/screen?id=${encodeURIComponent(body.id)}`, { headers: { 'X-RO-Token': TOKEN } })
+      : await fetch(`/api/term/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RO-Token': TOKEN }, body: JSON.stringify(body) });
+    return await r.json();
+  } catch { return { ok: false, error: 'Can’t reach the Robot Office server.' }; }
+}
+const needing = () => [...robots.values()].filter((r) => !r.isWorker && !r.gone && r.status === 'waiting');
+async function pollAsks() {
+  const list = needing();
+  for (const id of asks.keys()) if (!list.some((r) => r.id === id)) asks.delete(id);
+  await Promise.all(list.map(async (r) => {
+    const a = asks.get(r.id) || { dialog: null, polled: false, busy: false, msg: null, draft: '' }; asks.set(r.id, a);
+    if (a.busy || !(r.sess.control && r.sess.control.answer)) { a.polled = true; return; }
+    const res = await termApi('screen', { id: r.id });
+    a.dialog = res.ok ? res.dialog : null; a.polled = true; a.screenError = res.ok ? null : res.error;
+  }));
+  renderAsks();
+}
+function askHtml(r, a) {
+  const s = r.sess, ask = s.ask, ctl = s.control || {}, d = a.dialog;
+  let what = '';
+  if (ask && ask.kind === 'question') what = `<div class="ask-q">${esc(ask.questions.map((q) => q.question).join(' · '))}</div>`;
+  else if (ask && ask.kind === 'permission') what = `<div class="ask-q">Wants to use <b>${esc(ask.tool)}</b>${ask.what ? `<code class="ask-code">${esc(ask.what)}</code>` : ''}</div>`;
+  else what = `<div class="ask-q">${esc(d && d.prompt ? d.prompt : 'Waiting for you in the terminal')}</div>`;
+  if (d && d.prompt && ask && !(ask.kind === 'question' && d.prompt.includes(ask.questions[0]?.question || '\u0000'))) what += `<div class="ask-prompt">${esc(d.prompt)}</div>`;
+  let opts = '';
+  if (d && d.options.length) opts = `<div class="ask-opts">${d.options.map((o, i) => `<button class="opt ${i === d.selected ? 'cur' : ''}" data-choose="${i}" title="${esc(o.desc || o.label)}"${a.busy ? ' disabled' : ''}><span class="n">${i + 1}</span>${esc(o.label)}</button>`).join('')}</div>`;
+  else if (ctl.answer && !a.polled) opts = `<div class="ask-note">Reading the terminal…</div>`;
+  else if (ctl.answer) opts = `<div class="ask-note">${esc(a.screenError || 'No choices on screen right now.')}</div>`;
+  else opts = `<div class="ask-note">${ctl.focus ? `Answer this in ${esc(ctl.app || 'your terminal')}.` : 'Answer this in your terminal.'}</div>`;
+  const free = d && d.options.some((o) => /^(type something|other|no,? and tell claude)/i.test(o.label));
+  const canType = ctl.answer && (!d || free);
+  const ph = !d ? 'Type a reply…' : /tell claude/i.test(d.options.map((o) => o.label).join(' ')) ? 'No — tell Claude what to do instead…' : 'Or type your own answer…';
+  return `<div class="ask win" data-sid="${esc(r.id)}" style="--hue:${r.hue}">
+    <div class="ask-head"><img src="${portrait(r)}" alt=""><div class="ask-who"><a data-id="${esc(r.id)}">${esc(r.name)}</a><span>${esc(s.name || s.title || s.project)}</span></div>
+      ${ctl.focus ? `<button class="tbtn win ask-focus" data-act="focus" title="Bring that terminal tab to the front">⤴ ${esc(ctl.app || 'Terminal')}</button>` : ''}</div>
+    ${what}${opts}
+    ${canType ? `<form class="ask-reply" data-act="reply"><input name="t" autocomplete="off" maxlength="2000" placeholder="${esc(ph)}" value="${esc(a.draft || '')}"${a.busy ? ' disabled' : ''}><button class="tbtn win"${a.busy ? ' disabled' : ''}>Send</button></form>` : ''}
+    ${a.msg ? `<div class="ask-msg ${a.msg.ok ? 'ok' : 'err'}">${esc(a.msg.text)}</div>` : ''}
+  </div>`;
+}
+function renderAsks() {
+  const box = $('asks'), list = needing();
+  for (const el of [...box.children]) if (!list.some((r) => r.id === el.dataset.sid)) el.remove();
+  for (const r of list) {
+    const a = asks.get(r.id) || { polled: false, draft: '' }; asks.set(r.id, a);
+    const html = askHtml(r, a);
+    let el = box.querySelector(`[data-sid="${CSS.escape(r.id)}"]`);
+    if (el && (el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT')) continue; // don't disturb typing
+    if (el && a.html === html) continue;
+    a.html = html;
+    const tmp = document.createElement('div'); tmp.innerHTML = html; const fresh = tmp.firstElementChild;
+    if (el) el.replaceWith(fresh); else box.appendChild(fresh);
+  }
+  box.hidden = !list.length;
+}
+async function askAction(sid, action, body) {
+  const a = asks.get(sid); if (!a || a.busy) return;
+  a.busy = action !== 'focus'; a.msg = action === 'focus' ? null : { ok: true, text: 'Sending…' }; renderAsks();
+  const res = await termApi(action, { id: sid, ...body });
+  a.busy = false;
+  a.msg = res.ok ? (action === 'focus' ? (res.partial ? { ok: true, text: 'Opened the app — pick the tab yourself.' } : null) : { ok: true, text: 'Sent ✓' }) : { ok: false, text: res.error || 'Didn’t work.' };
+  if (res.ok && action === 'reply') a.draft = '';
+  renderAsks();
+  if (action !== 'focus') setTimeout(pollAsks, 700); // multi-question prompts show the next question
+}
+$('asks').addEventListener('click', (e) => {
+  const card = e.target.closest('.ask'); if (!card) return;
+  const who = e.target.closest('[data-id]'); if (who) { focusRobot(who.dataset.id); return; }
+  const c = e.target.closest('[data-choose]'); if (c) { askAction(card.dataset.sid, 'choose', { index: Number(c.dataset.choose) }); return; }
+  if (e.target.closest('[data-act="focus"]')) askAction(card.dataset.sid, 'focus', {});
+});
+$('asks').addEventListener('submit', (e) => {
+  e.preventDefault(); const card = e.target.closest('.ask'); const inp = e.target.querySelector('input');
+  if (inp.value.trim()) { inp.blur(); askAction(card.dataset.sid, 'reply', { text: inp.value }); }
+});
+$('asks').addEventListener('input', (e) => { const card = e.target.closest('.ask'); const a = card && asks.get(card.dataset.sid); if (a) a.draft = e.target.value; });
+setInterval(pollAsks, 1500);
+
 $('panel-body').addEventListener('click', (e) => {
   if (e.target.closest('[data-close]')) { selectedId = null; renderPanel(true); return; }
-  const b = e.target.closest('.bot, .rel a'); if (b) focusRobot(b.dataset.id);
+  const f = e.target.closest('[data-focus]'); if (f) { termApi('focus', { id: f.dataset.focus }); return; }
+  const b = e.target.closest('.bot, .rel a'); if (b) openRobot(b.dataset.id);
 });
 setInterval(() => renderPanel(true), 1000);
 $('demo-btn')?.addEventListener('click', () => { location.search = '?demo=1'; });
