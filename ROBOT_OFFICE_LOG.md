@@ -78,3 +78,9 @@
 - **Note:** a robot sitting on a couch or behind a desk hides most of the floor glow; the column and rings still show around it.
 - **Kept.**
 - **Next 3:** #1 going home (office life), #13 worker hand-off walk (office life), #10 hover tooltip (clarity).
+
+### Run 9 — your request: wheeled and floating robots glide instead of walking
+- **Changed:** `robots.js` `gait()` checks the robot's current body (`evoOf`): hover and floating robots no longer bob, swing their arms or step while moving; they lean slightly into the move. Ball-wheeled robots keep rolling with only a tiny rumble. Hover jets leave a short exhaust trail; floating robots keep their sparkle trail; legged robots still kick up dust.
+- **Checked:** `npm test` 6/6. Live `?lvtest`: sampled motion while moving: hover/float bob 0, arms 0, legs 0; legged and jet-boot robots still walk normally. 60 fps, no errors. Browser-only change.
+- **Kept.**
+- **Next:** your request: table tennis always played by two robots, inviting an idle robot.

@@ -408,7 +408,7 @@ class Robot {
     const dx = gx - this.x, dy = gy - this.y, d = Math.hypot(dx, dy);
     const sp = (this.hurry ? 95 : 58) * this.speedMul * dt;
     this.moving = true; this.walkT += dt * (this.hurry ? 1.6 : 1) * (this.char.arch.walk === 'shuffle' ? 0.7 : 1);
-    if ((this.dustT = (this.dustT || 0) - dt) <= 0) { this.dustT = this.hurry ? 0.16 : 0.32; const lc = evoOf(this).loco; if (lc === 'float') emit({ kind: 'px', x: this.x + rnd(-3, 3), y: this.y - 8, vx: -dx / Math.max(d, 1) * 8, vy: -4, life: 0.6, color: pick([this.pal.accent, '#ffffff', '#8ff6ff']) }); else if (lc !== 'hover') emit({ kind: 'dust', x: this.x + rnd(-3, 3), y: this.y - 1, vx: -dx / Math.max(d, 1) * 6, vy: -3, life: 0.5 }); }
+    if ((this.dustT = (this.dustT || 0) - dt) <= 0) { this.dustT = this.hurry ? 0.16 : 0.32; const lc = evoOf(this).loco; if (lc === 'float') emit({ kind: 'px', x: this.x + rnd(-3, 3), y: this.y - 8, vx: -dx / Math.max(d, 1) * 8, vy: -4, life: 0.6, color: pick([this.pal.accent, '#ffffff', '#8ff6ff']) }); else if (lc === 'hover') emit({ kind: 'px', x: this.x + rnd(-2, 2), y: this.y - 2, vx: -dx / Math.max(d, 1) * 10, vy: 2, life: 0.35, color: pick([this.pal.accent, '#ffffff']) }); else emit({ kind: 'dust', x: this.x + rnd(-3, 3), y: this.y - 1, vx: -dx / Math.max(d, 1) * 6, vy: -3, life: 0.5 }); }
     if (d <= sp) { this.x = gx; this.y = gy; this.path.shift(); }
     else { this.x += dx / d * sp; this.y += dy / d * sp; }
     if (d > 0.5 && !(this.quirkSpin && t < this.quirkSpin)) { if (Math.abs(dx) > Math.abs(dy)) this.face = dx > 0 ? 'right' : 'left'; else this.face = dy > 0 ? 'down' : 'up'; }
@@ -572,6 +572,10 @@ function robotExpression(r, t) {
 // walk cycle: returns {bob, legL, legR, arm, sway} — continuous values, so motion is smooth
 function gait(r, t) {
   if (!r.moving) return { bob: 0, legL: 0, legR: 0, arm: 0, sway: 0 };
+  // wheels and hover/float don't take steps: no bounce, no arm swing, a slight lean into the move
+  const loco = evoOf(r).loco;
+  if (loco === 'hover' || loco === 'float') return { bob: 0, legL: 0, legR: 0, arm: 0, sway: 0, lean: 1, glide: true };
+  if (loco === 'ball') return { bob: Math.abs(Math.sin(r.walkT * Math.PI * 8)) * 0.25, legL: 0, legR: 0, arm: 0, sway: 0, lean: 1, glide: true }; // tiny rumble from rolling
   const w = r.char ? r.char.arch.walk : 'normal';
   const ph = r.walkT * Math.PI * 4, s = Math.sin(ph), a = Math.abs(s);
   const amp = { bouncy: 2.4, strut: 1.4, groove: 1.3, dash: 1, shuffle: 0.4, slow: 0.7, precise: 0.8, glide: 0 }[w] ?? 1;
