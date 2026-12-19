@@ -100,7 +100,9 @@ function focusRobot(id) {
 
 // ---------------- data feed ----------------
 const seenEvents = new Set();
+let firstBatch = true; // robots in the very first update were already in the office when the page opened
 function applySessions(list) {
+  const placeNow = [];
   if (LVTEST) list = list.filter((x) => !x.isTest).concat(lvTestList());
   lastData = list; const t = performance.now() / 1000; const ids = new Set();
   const upsert = (s) => {
@@ -111,7 +113,7 @@ function applySessions(list) {
       if (r.gone && !r.dead) r.gone = false; r.setSession(s, t); if (prev !== s.status) noteTransition(r, prev, s.status);
       if (pl && nl > pl) levelUp(r, nl, t); // only real XP gains, never on first sight
     }
-    else robots.set(s.id, new Robot(s, t));
+    else { const nr = new Robot(s, t); robots.set(s.id, nr); if (firstBatch) placeNow.push(nr); }
   };
   for (const s of list) {
     upsert(s);
@@ -120,6 +122,8 @@ function applySessions(list) {
         title: w.description, status: w.status, tool: w.tool, detail: w.detail, toolCount: w.toolCount, async: w.async, lastActivity: s.lastActivity, level: s.level, mood: w.mood || null });
     }
   }
+  for (const r of placeNow) r.placeNow(t);
+  if (list.length) firstBatch = false;
   for (const r of robots.values()) if (!ids.has(r.id)) r.gone = true;
   for (const s of list) for (const e of s.events || []) { if (seenEvents.has(e.seq)) continue; seenEvents.add(e.seq); handleEvent(s, e, t); }
   renderPanel();

@@ -313,6 +313,17 @@ class Robot {
     }
   }
 
+  // already in the office when the page opened: start where it really is (at its desk if working) instead of walking in
+  placeNow(t) {
+    if (this.isWorker && this.status === 'done') return; // it'll walk in to report
+    this.alpha = 1;
+    if (this.wantDesk && this.desk) { this.mode = 'desk'; this.x = this.desk.seatX; this.y = this.desk.seatY; this.sitAtDesk(t); return; }
+    this.mode = 'leisure';
+    let sp = this.chooseSpot(); if (sp && sp.kind === 'pingpong') sp = null; // ping pong needs a partner walking over
+    if (sp) { sp.occupant = this; this.spot = sp; this.x = sp.px; this.y = sp.py; this.startActivity(sp, t); this.timer *= rnd(0.3, 1); return; }
+    const [x, y] = [elevator.tx + 2 + ((hash(this.id) % 5)), 5]; this.x = x * TS + 8; this.y = y * TS + 12; this.state = 'idle';
+  }
+
   sitAtDesk(t) { this.state = 'work'; this.sitting = true; this.face = this.desk?.face || 'up'; this.activity = 'work'; }
 
   leaveSpot(then) {

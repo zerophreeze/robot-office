@@ -23,6 +23,13 @@
 14. ~~DONE run 15~~ [bug] Robots that grabbed a laptop seat before the annex opened stay on laptops while annex pods sit empty (seen in demo, run 14); move them to a free pod.
 13. ~~checked run 17: already works~~ [office life] Sub-agent workers are so quick (a 5 s worker) that they vanish before reaching a seat; let a finished worker walk over and hand its report to its lead before leaving.
 
+_Added run 18 after playing the app:_
+15. ~~DONE run 18~~ [clarity] On page load (or after a server restart) every robot walked in from the elevator, so for ~10 s even working ones read "Heading to desk…". Start them where they really are.
+16. [polish] With the annex open, "Fit" leaves black bands above and below the office; fill them (e.g. a dim backdrop) or fit tighter.
+17. [clarity] Zoomed out with the annex open, pod signs and status tags get too small to read; keep a minimum readable size.
+18. [office life] When a session starts a sub-agent, the lead turns to the new worker and hands it the real task in a speech bubble ("Can you map the auth module?").
+19. [office life] At night (your local clock) the lights dim and idle robots favour the charging bay and naps.
+
 ## Runs
 
 ### Run 1 — bug: robots stayed in the office after their session ended
@@ -138,3 +145,10 @@
 - **Kept.**
 - **Ideas left:** #6 coins, #7 spend coins (tycoon), #8 labels cropped (polish). Next run: play the app and add 5 new ideas.
 - **Next 3:** #8 labels cropped by the camera fit (polish), #6 coins (tycoon), new ideas from playing the app.
+
+### Run 18 — clarity: robots start where they really are when the page opens (new idea #15)
+- **Played the app first** (live + demo) and added 5 new ideas (#15–#19).
+- **Changed:** `main.js` + `robots.js`. Robots in the first update after the page opens are placed directly: working/waiting robots sit at their desk, idle ones are already on a break at a free spot (with a shorter remaining time; never ping pong alone). Robots for sessions that start later still arrive by elevator; finished workers still walk in to report.
+- **Checked:** `npm test` 7/7. Live, 2 s after load: Atom-62 seated and working, Gizmo-19 seated with "?" (waiting for input), both fully visible; before, both read "Heading to desk…" for ~10 s. Demo, 2 s after load: working robots seated, idle ones drinking/lounging/charging; robots whose turn started after load walk in normally. No errors.
+- **Kept.**
+- **Next 3:** #17 readable signs when zoomed out (clarity), #18 lead hands a worker its task (office life), #16 black bands at Fit (polish).
