@@ -19,7 +19,7 @@
 9. [office life] After a turn finishes, the robot stands up, stretches, and wanders to the pantry for coffee.
 10. [clarity] Hover a robot on the map to see a one-line tooltip: name, session, what it's doing now.
 11. [bug, invisible] `live` in `/api/state` is true for any session sharing a folder with a running claude; make it per-session.
-12. [bug?] A robot's name looked different between the panel and the map script in one run 4 screenshot (Atom-88 vs Atom-62); check names are stable per session across reloads.
+12. ~~checked run 7: not a bug~~ A robot's name looked different between the panel and the map script in one run 4 screenshot (Atom-88 vs Atom-62); check names are stable per session across reloads.
 13. [office life] Sub-agent workers are so quick (a 5 s worker) that they vanish before reaching a seat; let a finished worker walk over and hand its report to its lead before leaving.
 
 ## Runs
@@ -64,3 +64,10 @@
 - **Checked:** `npm test` 6/6. Rendered levels 1–10 front and side; made Elite jet boots apply to every model (ball-wheeled robots kept their ball before). Live office with `?lvtest`: 12 robots, real sessions keep their pods (the first try let test robots take the 2 free pods, fixed), 60 fps, no errors. Pressing L on the level 9 test robot played the level-10 show and it floats as Ascended. Browser-only change, no restart.
 - **Kept.**
 - **Next 3:** #12 name stability (bug), #1 going home (office life), #13 worker hand-off walk (office life).
+
+### Run 7 — checked idea #12 (robot name changing): not a bug — undone
+- **Found:** names are fixed per session (`Atom-62` in the page and the panel). In my screenshots the panel's pixel font (Pixelify Sans, bold) draws 2 and 6 so they look like 8 at 1× pixel density, so "Atom-62" looked like "Atom-88". At 2× (Retina) it reads correctly at every size.
+- **Tried:** regular weight for all pixel-font text (canvas tags/signs and HTML). It helps on 1× screens but changes the look everywhere for a problem your Retina screen likely doesn't have, so **undone**. If you use a 1× external monitor and the digits look smeared, say so and I'll apply it.
+- **Checked:** rendered digits at 12–24 px in each font at 1× and 2×.
+- **Not kept.**
+- **Next:** your two new requests: more robot colour variety, and a glowing under-light at level 10.
