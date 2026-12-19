@@ -7,6 +7,21 @@ const ctx = view.getContext('2d');
 const [world, wg] = makeCanvas(WPX * RES, HPX * RES);
 const robots = new Map();
 const DEMO = new URLSearchParams(location.search).has('demo');
+// ?lvtest: adds ten labelled TEST robots (levels 1–10) to this tab only, to preview the level looks. Not real work.
+const LVTEST = new URLSearchParams(location.search).has('lvtest');
+const lvTestSessions = LVTEST ? Array.from({ length: 10 }, (_, i) => ({
+  id: 'lvtest-' + (i + 1), project: 'TEST · level preview', projectKey: '~lvtest', cwd: '(test robots, not real sessions)', branch: null,
+  title: `TEST robot · level ${i + 1}`, name: `TEST · Lv ${i + 1}`, status: 'idle', tool: null, detail: null, subagents: 0, workers: [], events: [],
+  turns: 0, toolCount: 0, live: false, lastActivity: Date.now(), xpTest: i + 1 >= 10 ? 1000 : Levels.LEVEL_XP[i], isTest: true,
+})) : [];
+const lvTestList = () => lvTestSessions.map((s) => ({ ...s, level: Levels.levelOf(s.xpTest), lastActivity: Date.now() }));
+// in test mode: press L to level up the selected TEST robot (or the lowest one) and see the show
+if (LVTEST) window.addEventListener('keydown', (e) => {
+  if (e.key !== 'l' && e.key !== 'L') return; if (/^(INPUT|TEXTAREA)$/.test((e.target || {}).tagName || '')) return;
+  const sel = lvTestSessions.find((x) => x.id === selectedId) || lvTestSessions.slice().sort((a, b) => a.xpTest - b.xpTest)[0];
+  const L = Levels.levelOf(sel.xpTest).level; if (L >= Levels.MAX_LEVEL) return;
+  sel.xpTest = Levels.LEVEL_XP[L]; applySessions(lastData.filter((x) => !x.isTest));
+});
 let selectedId = null, hoverId = null, connected = false, lastData = null;
 
 // ---------------- camera ----------------
@@ -85,6 +100,7 @@ function focusRobot(id) {
 // ---------------- data feed ----------------
 const seenEvents = new Set();
 function applySessions(list) {
+  if (LVTEST) list = list.filter((x) => !x.isTest).concat(lvTestList());
   lastData = list; const t = performance.now() / 1000; const ids = new Set();
   const upsert = (s) => {
     ids.add(s.id);

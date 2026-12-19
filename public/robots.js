@@ -88,8 +88,8 @@ function assignDesk(robot) {
   if (parent && parent.desk && parent.desk.pod) desk = parent.desk.pod.desks.find((d) => !d.occupant) || null;
   // 2. the session's own pod
   if (!desk) for (const pod of pods) if (pod.project === key) { desk = pod.desks.find((d) => !d.occupant); if (desk) break; }
-  // 3. claim an empty pod
-  if (!desk) { const pod = pods.find((p) => !p.desks.some((d) => d.occupant)); if (pod) { pod.project = key; pod.label = robot.sess.project; pod.hue = robot.hue; desk = pod.desks[0]; } }
+  // 3. claim an empty pod (TEST preview robots never do)
+  if (!desk && !robot.sess.isTest) { const pod = pods.find((p) => !p.desks.some((d) => d.occupant)); if (pod) { pod.project = key; pod.label = robot.sess.project; pod.hue = robot.hue; desk = pod.desks[0]; } }
   // 4. no pod free: grab a portable laptop, near the team if they're already somewhere
   if (!desk) {
     const mate = (parent && parent.desk) || all.find((r) => r !== robot && teamOf(r) === key && r.desk)?.desk;
@@ -400,7 +400,7 @@ class Robot {
     const dx = gx - this.x, dy = gy - this.y, d = Math.hypot(dx, dy);
     const sp = (this.hurry ? 95 : 58) * this.speedMul * dt;
     this.moving = true; this.walkT += dt * (this.hurry ? 1.6 : 1) * (this.char.arch.walk === 'shuffle' ? 0.7 : 1);
-    if ((this.dustT = (this.dustT || 0) - dt) <= 0) { this.dustT = this.hurry ? 0.16 : 0.32; if (this.variant.loco !== 'hover') emit({ kind: 'dust', x: this.x + rnd(-3, 3), y: this.y - 1, vx: -dx / Math.max(d, 1) * 6, vy: -3, life: 0.5 }); }
+    if ((this.dustT = (this.dustT || 0) - dt) <= 0) { this.dustT = this.hurry ? 0.16 : 0.32; const lc = evoOf(this).loco; if (lc === 'float') emit({ kind: 'px', x: this.x + rnd(-3, 3), y: this.y - 8, vx: -dx / Math.max(d, 1) * 8, vy: -4, life: 0.6, color: pick([this.pal.accent, '#ffffff', '#8ff6ff']) }); else if (lc !== 'hover') emit({ kind: 'dust', x: this.x + rnd(-3, 3), y: this.y - 1, vx: -dx / Math.max(d, 1) * 6, vy: -3, life: 0.5 }); }
     if (d <= sp) { this.x = gx; this.y = gy; this.path.shift(); }
     else { this.x += dx / d * sp; this.y += dy / d * sp; }
     if (d > 0.5 && !(this.quirkSpin && t < this.quirkSpin)) { if (Math.abs(dx) > Math.abs(dy)) this.face = dx > 0 ? 'right' : 'left'; else this.face = dy > 0 ? 'down' : 'up'; }
@@ -605,6 +605,19 @@ function drawEmoteFx(g, r, t, cx, hy, side) {
 
 // ---------- levels (earned by real work, see levels.js): gear + level-up show ----------
 const lvOf = (r) => (r.sess && r.sess.level && r.sess.level.level) || 0;
+// the body evolves with the level: rookie box-bot → its own model → jet boots → hover → floating at 10
+const STAGES = ['', 'Rookie', 'Rookie', 'Standard', 'Standard', 'Pro', 'Pro', 'Elite', 'Elite', 'Hover', 'Ascended'];
+function evoOf(r) {
+  const V = r.variant, L = lvOf(r);
+  if (!L) return V; // level not known yet: the robot's own model
+  if (L <= 2) return { ...V, head: 'box', loco: 'legs', antenna: 'single', eyes: 'dual', stage: 1 };
+  if (L <= 4) return { ...V, loco: V.loco === 'hover' ? 'legs' : V.loco, stage: 2 };
+  if (L <= 6) return { ...V, stage: 3 };
+  if (L <= 8) return { ...V, loco: 'jet', stage: 4 };
+  if (L === 9) return { ...V, loco: 'hover', stage: 5 };
+  return { ...V, loco: 'float', head: 'dome', eyes: 'visor', stage: 6 };
+}
+const liftOf = (V, r, t) => (V.loco === 'hover' ? 3 + Math.sin(t * 3 + hash(r.id)) : V.loco === 'float' ? 7 + Math.sin(t * 1.6 + hash(r.id)) * 1.5 : 0);
 const GOLD = '#ffd84a', GOLD_HI = '#fff3b0', GOLD_LO = '#c9961e';
 function levelUp(r, L, t) {
   const grand = L >= Levels.MAX_LEVEL;
@@ -622,6 +635,16 @@ function levelUp(r, L, t) {
   if (!r.isWorker) later(0.9, (tt) => r.say(grand ? 'Level 10! Best. Shift. Ever.' : pick([`Level ${L}! Shiny new upgrade.`, `Lv ${L} — feeling stronger.`, `Level up! (${L})`]), tt, { kind: 'self' }));
 }
 // soft ground glow for level 9+, and light rays during the level-10 show (drawn behind the robot)
+// stage details: rookie bolts, a glowing chest core from Pro, ear fins from Elite, an energy core at Ascended
+function drawEvoBody(g, r, t, V, fx, by, hx, hy, front) {
+  const st = V.stage || 0; if (!st) return;
+  if (st === 1) { for (const [x, y] of [[hx + 2, hy + 2], [hx + 15, hy + 2], [fx - 5, by - 13], [fx + 4, by - 13]]) R(g, x, y, 1, 1, r.pal.joint); }
+  if (st >= 3 && front) {
+    const c = st >= 6 ? '#8ff6ff' : r.pal.accent, p = 0.35 + 0.25 * Math.sin(t * 4 + hash(r.id));
+    g.globalAlpha *= p; RR(g, fx - 3, by - 13, 6, 6, 2, c); g.globalAlpha /= p; R(g, fx - 1, by - 11, 2, 2, c); R(g, fx - 1, by - 11, 1, 1, '#ffffff');
+  }
+  if (st >= 4) { for (const m of [-1, 1]) { const x = m < 0 ? hx - 3 : hx + 19; R(g, x, hy + 2, 2, 1, r.pal.accent); R(g, x + (m < 0 ? 1 : 0), hy + 1, 1, 1, r.pal.accentHi || r.pal.accent); } }
+}
 function drawLevelGround(g, r, t) {
   const L = lvOf(r), since = t - (r.lvUpT || -99);
   if (r.lvGrand && since < 4.5) {
@@ -679,16 +702,16 @@ function drawGearSide(g, r, t, layer, fx, by, hx, hy, dir) {
 }
 
 function drawRobotShadow(g, r, t) {
-  const sit = r.sitting, V = r.variant;
+  const sit = r.sitting, V = evoOf(r);
   drawLevelGround(g, r, t);
   if (sit) return;
-  const lift = V.loco === 'hover' ? 3 + Math.sin(t * 3 + hash(r.id)) : 0, gt = gait(r, t);
+  const lift = liftOf(V, r, t), gt = gait(r, t);
   const w = 7 - lift * 0.4 - gt.bob * 0.3;
   g.globalAlpha = r.alpha; RR(g, r.x - w, r.y - 1.5, w * 2, 3, 1.5, 'rgba(30,15,45,0.3)'); g.globalAlpha = 1;
 }
 
 function drawRobot(g, r, t) {
-  const P = r.pal, V = r.variant, face = r.face, sit = r.sitting;
+  const P = r.pal, V = evoOf(r), face = r.face, sit = r.sitting;
   const act = r.state === 'act' ? r.activity : null, working = r.state === 'work';
   const gt = gait(r, t);
   const shake = t < (r.shakeUntil || 0) ? Math.sin(t * 70) * 0.8 : 0;
@@ -700,7 +723,7 @@ function drawRobot(g, r, t) {
   if (act === 'dance') bob = Math.abs(Math.sin(t * 6)) * 2;
   else if (!r.moving) bob = Math.sin(t * 2.2 + hash(r.id)) * 0.35 + 0.35;      // idle breathing
   if (act === 'charge') bob = Math.sin(t * 3) * 0.5 + 0.5;
-  const lift = !sit && V.loco === 'hover' ? 3 + Math.sin(t * 3 + hash(r.id)) : 0;
+  const lift = !sit ? liftOf(V, r, t) : 0;
   const by = fy - bob - lift + (sit ? 5 : 0);           // body anchor (bottom of the torso)
   const exprK = robotExpression(r, t);
   const lo = P.shellLo, hi = P.shellHi, sh = P.shell, jt = P.joint;
@@ -722,7 +745,18 @@ function drawRobot(g, r, t) {
 
   // ---------- legs / locomotion ----------
   const legs = (side, dir) => {
-    if (sit) { if (face === 'down') { R(g, fx - 5, fy - 1, 4, 2, jt); R(g, fx + 1, fy - 1, 4, 2, jt); } return; }
+    if (sit) { if (V.loco !== 'float' && face === 'down') { R(g, fx - 5, fy - 1, 4, 2, jt); R(g, fx + 1, fy - 1, 4, 2, jt); } return; }
+    if (V.loco === 'float') { // no legs: an anti-gravity glow under the body
+      const p = 0.55 + 0.25 * Math.sin(t * 5 + hash(r.id));
+      g.globalAlpha *= p; ELL(g, fx, by + 1, 5, 2, P.accent); g.globalAlpha /= p; ELL(g, fx, by + 0.5, 3, 1, '#ffffff');
+      return;
+    }
+    if (V.loco === 'jet') { // legs with thruster boots
+      const fl = (r.moving ? 2 : 1) + (Math.floor(t * 20) % 2);
+      const boot = (x, yo) => { R(g, x, fy + yo, 3, fl, '#ffb347'); R(g, x + 1, fy + yo, 1, Math.max(1, fl - 1), '#fff3b0'); };
+      if (side) { const sw = gt.legL - gt.legR; boot(fx - 1 - sw, 0); }
+      else { boot(fx - 4, -gt.legL); boot(fx + 2, -gt.legR); }
+    }
     if (V.loco === 'hover') {
       RR(g, fx - 4, by - 2, 8, 3, 1, jt); R(g, fx - 3, by - 2, 6, 1, lo);
       const fl = 0.65 + 0.35 * Math.sin(t * 24);
@@ -781,6 +815,7 @@ function drawRobot(g, r, t) {
     RR(g, hx, hy - dz, 18, 15 + dz, hr, sh); R(g, hx + 1, hy + 12, 16, 2, lo); R(g, hx + 4, hy + 1 - dz, 9, 1, hi); R(g, hx + 1, hy + 4, 1, 6, hi);
     if (V.head === 'box') { R(g, hx + 2, hy - 1, 3, 1, jt); R(g, hx + 13, hy - 1, 3, 1, jt); }
     R(g, hx - 1, hy + 5, 1, 5, P.accent); R(g, hx + 18, hy + 5, 1, 5, P.accent);
+    drawEvoBody(g, r, t, V, fx, by, hx, hy, front);
     if (front) {
       RR(g, hx + 2, hy + 3, 14, 9, 3, P.visor); R(g, hx + 3, hy + 4, 3, 1, 'rgba(255,255,255,0.22)');
       drawEyes(g, P, V, exprK === 'talk' ? 'normal' : exprK, fx, hy + 6, false, 0);

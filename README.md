@@ -95,7 +95,9 @@ Robots react to what really happens in their session. A failed step gets an anno
 
 ### Levels 1–10
 
-Each session's robots level up as the session does real work: XP comes from time spent actually working (2 per minute; idle time and time waiting on you earn nothing), steps taken (½ each), files changed (2 each) and workers started (5 each). Every level-up gets a little jump and a burst of sparks, and level 10 gets a full light show. Each level adds gear: bronze pip → silver bars → gold star → gold belt → red cape → gold shoulder pads → sparkles → glowing aura → halo and rainbow antenna. The side panel shows each robot's level; hover it to see XP to the next one. Levels are worked out from the transcript, so they stay the same after a restart.
+Each session's robots level up as the session does real work: XP comes from time spent actually working (2 per minute; idle time and time waiting on you earn nothing), steps taken (½ each), files changed (2 each) and workers started (5 each). Every level-up gets a little jump and a burst of sparks, and level 10 gets a full light show. Each level adds gear: bronze pip → silver bars → gold star → gold belt → red cape → gold shoulder pads → sparkles → glowing aura → halo and rainbow antenna. The body evolves too: levels 1–2 are boxy **Rookie** bots with bolts and one antenna, 3–4 get their own **Standard** model, 5–6 (**Pro**) a glowing chest core, 7–8 (**Elite**) ear fins and jet boots, 9 a **Hover** jet instead of legs, and 10 is **Ascended**: no legs, floating on an anti-gravity glow with a visor, energy core and a sparkle trail. The side panel shows each robot's level; hover it to see XP to the next one.
+
+To preview every look, open `http://localhost:4747/?lvtest`. It adds ten robots labelled **TEST**, one for each level, to that browser tab only. They never take a pod and aren't real sessions. Press **L** to level up the selected test robot, or the lowest one, and watch the show. Levels are worked out from the transcript, so they stay the same after a restart.
 
 ## Never lose your place
 Robot Office is built so you can jump between sessions without reading through terminal scrollback.

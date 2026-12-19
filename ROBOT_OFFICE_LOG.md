@@ -57,3 +57,10 @@
 - **Checked:** `npm test` 6/6 (new `test/moods.test.js`: oops → stuck → eureka → sad from real-looking results). Restarted the app (server change). Live, end to end: ran three failing commands and one working one in this session; the live office showed `oops`, `stuck`, `eureka` on this session's robot at the right moments. Rendered all faces large; fixed a ball-wheeled robot leaving its ball behind when jumping. Demo: emotions fire, 60 fps, no errors.
 - **Kept.**
 - **Next 3:** #12 name stability (bug), #1 going home (office life), #13 worker hand-off walk (office life).
+
+### Run 6 — your request: the robot body evolves with its level (+ a test preview you asked for)
+- **Changed:** `robots.js` `evoOf()` picks the body from the session's level: 1–2 Rookie (box head, legs, single antenna, bolts), 3–4 Standard (the robot's own model), 5–6 Pro (+ glowing chest core), 7–8 Elite (+ ear fins, jet boots with thruster flames), 9 Hover (hover jet), 10 Ascended (no legs, floats 7 px up on an anti-gravity glow, dome head, visor, cyan energy core, sparkle trail instead of dust). Gear from run 4 (badge, belt, cape, pads, halo) stays on top. The robot's own model is used while the level isn't known yet.
+- **Test preview (you asked to see them in the office):** `?lvtest` adds ten robots labelled TEST (Lv 1–10) to that browser tab only. They're idle, never take a pod, and never reach the server. Press **L** to level one up. This is the only fake data, and it's opt-in and labelled; the normal page shows only real sessions.
+- **Checked:** `npm test` 6/6. Rendered levels 1–10 front and side; made Elite jet boots apply to every model (ball-wheeled robots kept their ball before). Live office with `?lvtest`: 12 robots, real sessions keep their pods (the first try let test robots take the 2 free pods, fixed), 60 fps, no errors. Pressing L on the level 9 test robot played the level-10 show and it floats as Ascended. Browser-only change, no restart.
+- **Kept.**
+- **Next 3:** #12 name stability (bug), #1 going home (office life), #13 worker hand-off walk (office life).
