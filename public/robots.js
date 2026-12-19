@@ -4,7 +4,7 @@
 // ============================================================================
 const ACTIVITY_LABEL = {
   arcade: 'Playing arcade games', tv: 'Gaming on the big TV', pingpong: 'Playing ping pong', foosball: 'Playing foosball', pool: 'Shooting pool',
-  darts: 'Throwing darts', drink: 'Sipping oil at the bar', coffee: 'Brewing coffee', fridge: 'Raiding the fridge', eat: 'Having a snack',
+  stretch: 'Stretching after the work', darts: 'Throwing darts', drink: 'Sipping oil at the bar', coffee: 'Brewing coffee', fridge: 'Raiding the fridge', eat: 'Having a snack',
   read: 'Reading a book', browse: 'Browsing the library', nap: 'Napping (sleep mode)', charge: 'Recharging batteries', tinker: 'Tinkering at the workbench',
   whiteboard: 'Doodling on the whiteboard', talk: 'Chatting in the meeting room', chill: 'Chilling on a beanbag', water: 'Gossiping at the water cooler',
   window: 'Gazing out the window', print: 'Collecting printouts', fish: 'Watching the fish', dance: 'Dancing to the jukebox', inspect: 'Checking the servers',
@@ -209,6 +209,7 @@ class Robot {
         this.bubble = { text: tough ? '✓ done (phew)' : '✓ done', color: '#7dff9a', until: t + 4 }; this.doneUntil = t + 3;
         emit({ kind: 'glyph', ch: '✓', x: this.x, y: this.y - 42, vy: -10, life: 1.5, color: '#7dff9a' });
         feel(this, tough ? 'phew' : 'cheer', t);
+        this.afterTurn = Math.random() < 0.6 ? (tough ? 'tough' : 'done') : null; // stretch and grab a drink when it gets up
         if (tough) later(0.6, (tt) => this.say(pick(['Phew… that was a tough one.', 'Done. Finally. I need oil.', 'That bug put up a fight. Fixed!', 'Whew — got there in the end.']), tt, { kind: 'self' }));
         else if (Math.random() < 0.6) later(0.6, (tt) => this.say(lineFor(this, 'done', { other: randomOtherName(this) }), tt, { kind: 'self' }));
       } else if (prev === 'idle' && sess.status === 'working') {
@@ -227,16 +228,31 @@ class Robot {
       if (d) { this.mode = 'desk'; this.walkTo(d.ax, d.ay, () => this.slideTo(d.seatX, d.seatY, () => this.sitAtDesk(t)), true); return; }
     }
     this.mode = 'leisure';
+    // a turn just finished: stretch, then go for a drink (oil after a tough one)
+    if (this.afterTurn && !this.isWorker) {
+      const kind = this.afterTurn; this.afterTurn = null;
+      this.state = 'act'; this.activity = 'stretch'; this.timer = 1.3; this.actT = 0; this.nextFx = 99; this.face = 'down'; this.stretchUntil = t + 1.3;
+      this.breakDrink = kind; return;
+    }
     // chatty robots sometimes go and visit a friend instead
-    if (!this.isWorker && Math.random() < this.char.chat * 0.35) {
+    if (!this.breakDrink && !this.isWorker && Math.random() < this.char.chat * 0.35) {
       const friends = [...robots.values()].filter((r) => r !== this && !r.isWorker && r.mode === 'leisure' && r.state === 'act' && !r.conv && r.alpha >= 1 && r.activity !== 'nap' && r.activity !== 'report');
       if (friends.length) { this.visit(pick(friends)); return; }
     }
-    let s = this.chooseSpot();
+    let s = this.breakDrink ? this.drinkSpot(this.breakDrink) : null;
+    if (s && Math.random() < 0.5) this.say(pick(s.kind === 'oil' ? ['I need oil after that one.', 'Oil. Now.'] : ['☕ Coffee time.', 'Break time!', 'Earned a drink, I think.']), t, { kind: 'self' });
+    this.breakDrink = null;
+    if (!s) s = this.chooseSpot();
     if (s && s.kind === 'pingpong' && !ppPartnerFor(this, s, now())) s = null; // table tennis needs two: nobody free to play
     if (!s) { this.wander(); return; }
     s.occupant = this; this.spot = s;
     this.walkTo(s.ax, s.ay, () => this.slideTo(s.px, s.py, () => this.startActivity(s, now())));
+  }
+
+  drinkSpot(kind) {
+    const pref = kind === 'tough' ? ['oil', 'drink', 'coffee'] : ['coffee', 'water', 'vending', 'drink'];
+    for (const k of pref) { const free = spots.filter((p) => p.kind === k && !p.occupant); if (free.length) return pick(free); }
+    return null;
   }
 
   chooseSpot() {
@@ -841,7 +857,7 @@ function drawRobot(g, r, t) {
   else if (act === 'pingpong' || act === 'pool') pose = 'hold';
   else if (r.speech && r.speech.until > t && r.speech.kind !== 'self' && Math.floor(t * 2.5) % 3 === 0) pose = 'gesture';
   if (em === 'stuck' || (working && isStuck(r) && Math.floor(t / 2.5 + hash(r.id)) % 3 === 0)) pose = 'scratch'; // scratching its head
-  else if (em === 'eureka' || em === 'cheer') pose = 'up';
+  else if (em === 'eureka' || em === 'cheer' || t < (r.stretchUntil || 0)) pose = 'up';
   else if (em === 'phew' && t - r.emote.t0 < 1.6) pose = 'scratch';               // wipes its brow
   const item = r.state === 'act' ? r.item : (r.carry && !working ? r.carry : null);
   const tipC = working && r.status === 'working' ? (Math.floor(t * 6) % 2 ? '#7dff9a' : P.accentHi) : (r.status === 'waiting' && working ? (Math.floor(t * 4) % 2 ? '#ffb347' : '#ff6b3d') : (lvOf(r) >= 10 ? hslHex((t * 90) % 360, 90, 65) : P.accent));

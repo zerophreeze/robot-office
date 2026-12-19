@@ -16,12 +16,12 @@
 6. [tycoon] Coins: each finished real turn earns coins, shown in the top bar, kept in localStorage.
 7. [tycoon] Spend coins on one decor item (plants / posters) placed in the office.
 8. [polish] Cover-fit camera crops the bottom row of room labels; nudge the view so labels stay visible.
-9. [office life] After a turn finishes, the robot stands up, stretches, and wanders to the pantry for coffee.
+9. ~~DONE run 17~~ [office life] After a turn finishes, the robot stands up, stretches, and wanders to the pantry for coffee.
 10. ~~DONE run 13~~ [clarity] Hover a robot on the map to see a one-line tooltip: name, session, what it's doing now.
 11. ~~DONE run 12~~ [bug, invisible] `live` in `/api/state` is true for any session sharing a folder with a running claude; make it per-session.
 12. ~~checked run 7: not a bug~~ A robot's name looked different between the panel and the map script in one run 4 screenshot (Atom-88 vs Atom-62); check names are stable per session across reloads.
 14. ~~DONE run 15~~ [bug] Robots that grabbed a laptop seat before the annex opened stay on laptops while annex pods sit empty (seen in demo, run 14); move them to a free pod.
-13. [office life] Sub-agent workers are so quick (a 5 s worker) that they vanish before reaching a seat; let a finished worker walk over and hand its report to its lead before leaving.
+13. ~~checked run 17: already works~~ [office life] Sub-agent workers are so quick (a 5 s worker) that they vanish before reaching a seat; let a finished worker walk over and hand its report to its lead before leaving.
 
 ## Runs
 
@@ -130,3 +130,11 @@
 - **Checked:** `npm test` 7/7. Demo: ended Volt-80's session → it said "Clocking out. See you!" as it stood up; screenshot shows the bubble on its way out. `?lvtest`: put an idle robot next to a leaving one → "Logging off. Bye all! 👋" / "Bye Cog-18! 👋". No errors.
 - **Kept.**
 - **Next 3:** #13 worker hand-off walk (office life), #8 labels cropped by the camera fit (polish), #6 coins (tycoon). Fewer than 3 open non-tycoon ideas left after these, so the next run should add 5 new ones after playing the app.
+
+### Run 17 — office life: stretch and a drink after a finished turn (idea #9); idea #13 already works
+- **Checked first, #13 (quick workers vanish):** not a problem any more. A demo worker that finished 3 s after it appeared walked straight to its lead instead of a desk, said "Done: Found it in 2 files." (lead thanks it), then left via the elevator ~20 s in; the server keeps finished workers 30 s for this. No change.
+- **Changed:** `robots.js`. When a turn really finishes, 6 times in 10 the robot, on getting up, stretches for ~1.3 s (arms up) and then heads for a drink instead of a random spot: coffee, water cooler, vending or the bar; after a tough turn (3+ failures) it goes for the oil can first. Sometimes it says "☕ Coffee time." / "I need oil after that one." Panel shows "Stretching after the work". Only after a real finished turn; a new prompt interrupts it as usual.
+- **Checked:** `npm test` 7/7. Demo: ended Luma-15's turn → "Another one shipped!" → stretch with arms up for 1.3 s → walked to the water cooler → drinking, then a new demo turn called it back ("On it!"). No errors.
+- **Kept.**
+- **Ideas left:** #6 coins, #7 spend coins (tycoon), #8 labels cropped (polish). Next run: play the app and add 5 new ideas.
+- **Next 3:** #8 labels cropped by the camera fit (polish), #6 coins (tycoon), new ideas from playing the app.
