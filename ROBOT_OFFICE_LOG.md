@@ -26,7 +26,7 @@
 _Added run 18 after playing the app:_
 15. ~~DONE run 18~~ [clarity] On page load (or after a server restart) every robot walked in from the elevator, so for ~10 s even working ones read "Heading to desk…". Start them where they really are.
 16. [polish] With the annex open, "Fit" leaves black bands above and below the office; fill them (e.g. a dim backdrop) or fit tighter.
-17. [clarity] Zoomed out with the annex open, pod signs and status tags get too small to read; keep a minimum readable size.
+17. ~~DONE run 19~~ [clarity] Zoomed out with the annex open, pod signs and status tags get too small to read; keep a minimum readable size.
 18. [office life] When a session starts a sub-agent, the lead turns to the new worker and hands it the real task in a speech bubble ("Can you map the auth module?").
 19. [office life] At night (your local clock) the lights dim and idle robots favour the charging bay and naps.
 
@@ -152,3 +152,9 @@ _Added run 18 after playing the app:_
 - **Checked:** `npm test` 7/7. Live, 2 s after load: Atom-62 seated and working, Gizmo-19 seated with "?" (waiting for input), both fully visible; before, both read "Heading to desk…" for ~10 s. Demo, 2 s after load: working robots seated, idle ones drinking/lounging/charging; robots whose turn started after load walk in normally. No errors.
 - **Kept.**
 - **Next 3:** #17 readable signs when zoomed out (clarity), #18 lead hands a worker its task (office life), #16 black bands at Fit (polish).
+
+### Run 19 — clarity: signs stay readable when zoomed out (idea #17)
+- **Changed:** `main.js`. Minimum text sizes raised: room names and pod signs 10 → 12 px, status tags 10 → 11 px. Pod names may use the full gap between pods before being cut, so more of the session name shows. Room names never run into each other: one that would be wider than its room shrinks to fit (min 8 px).
+- **Checked:** `npm test` 7/7. Demo with the annex open at 1× density: before/after crops at Fit: signs bigger and longer ("Tune training data loa…" vs earlier cut). Zoomed fully out: at first "LIBRARY LOUNGE" and "MEETING ROOM" ran together → added fit-to-room → 2× crop shows Pantry / Library Lounge / Meeting Room / Charging Bay clearly separated. One slip on the way (an inline comment swallowed the rest of a line and stopped drawing) was caught by the screenshot check and fixed before committing.
+- **Kept.**
+- **Next 3:** #18 lead hands a worker its task (office life), #16 black bands at Fit (polish), #19 night mode (office life).

@@ -380,9 +380,14 @@ function drawOverlayInner(t) {
   const s = cam.s; const c = ctx; const u = s > 2.4 ? 3 : 2;
   c.textBaseline = 'middle'; c.textAlign = 'center';
   // room titles (outlined pixel text, like map names in an RPG)
-  const rf = Math.round(Math.max(10, Math.min(18, 6.5 * s)));
+  const rf = Math.round(Math.max(12, Math.min(18, 6.5 * s))); // minimums keep text readable when zoomed out (annex open)
   c.font = `700 ${rf}px ${SILK}`;
-  for (const [id, [x, y]] of Object.entries(ROOM_LABELS)) { const [sx, sy] = toScreen(x * TS, y * TS); c.globalAlpha = 0.85; outlinedText(c, ROOMS[id].name.toUpperCase(), sx, sy, '#fff6e0', OUT, Math.max(3, rf / 4)); c.globalAlpha = 1; }
+  for (const [id, [x, y]] of Object.entries(ROOM_LABELS)) {
+    const R0 = ROOMS[id], txt = R0.name.toUpperCase(), roomW = (R0.x1 - R0.x0 + 1) * TS * s - 6; // never wider than its room (no run-ins when zoomed out)
+    c.font = `700 ${rf}px ${SILK}`; const tw = c.measureText(txt).width; const f = tw > roomW ? Math.max(8, Math.floor(rf * roomW / tw)) : rf;
+    if (f !== rf) c.font = `700 ${f}px ${SILK}`;
+    const [sx, sy] = toScreen(x * TS, y * TS); c.globalAlpha = 0.85; outlinedText(c, txt, sx, sy, '#fff6e0', OUT, Math.max(3, f / 4)); c.globalAlpha = 1;
+  }
   // neon wall labels
   for (const w of wallDecor) if (w.label) {
     const L = w.label; const [sx, sy] = toScreen(L.x, L.y); c.font = `700 ${Math.round(Math.max(7, L.size * s))}px ${SILK}`;
@@ -390,7 +395,7 @@ function drawOverlayInner(t) {
     c.globalAlpha = flick; c.shadowColor = L.color; c.shadowBlur = L.glow ? 10 : 0; c.fillStyle = L.color; c.fillText(L.text, sx, sy); c.shadowBlur = 0; c.globalAlpha = 1;
   }
   // pod nameplates
-  const pf = Math.round(Math.max(10, Math.min(15, 6 * s)));
+  const pf = Math.round(Math.max(12, Math.min(15, 6 * s)));
   c.font = `600 ${pf}px ${PIX}`;
   for (const pod of pods) {
     const [sx, sy] = toScreen(pod.x * TS + 64, (pod.y + 2) * TS + 5);
@@ -398,7 +403,7 @@ function drawOverlayInner(t) {
     const lead = robots.get(pod.project), name = (lead && (lead.sess.name || lead.sess.title)) || pod.label;
     const since = lead ? podSince(lead) : null; // how long this session has been busy / idle / waiting
     const sw = since ? c.measureText(since.text).width + pf * 0.6 : 0;
-    const label = fitText(c, name, 96 * s + 20 - sw); const lw = c.measureText(label).width, w = lw + pf * 2 + sw, h = pf * 1.35;
+    const label = fitText(c, name, Math.max(96 * s + 20, 9 * TS * s - 14 - pf * 2) - sw); const lw = c.measureText(label).width, w = lw + pf * 2 + sw, h = pf * 1.35; // pods sit 9 tiles apart: names may use that room
     pixBox(c, sx - w / 2, sy - h / 2, w, h, { u, grad: ['#8a5634', '#6b4026'], border: '#d9a46c', shine: 'rgba(255,220,170,0.35)' });
     c.fillStyle = `hsl(${pod.hue},85%,62%)`; c.fillRect(Math.round(sx - w / 2 + pf * 0.45), Math.round(sy - pf * 0.25), Math.round(pf * 0.5), Math.round(pf * 0.5));
     const lx = sx - w / 2 + pf * 1.3 + lw / 2;
@@ -406,7 +411,7 @@ function drawOverlayInner(t) {
     if (since) outlinedText(c, since.text, lx + lw / 2 + pf * 0.6 + (sw - pf * 0.6) / 2, sy + 1, since.color, '#3a2213', 3);
   }
   // status tags over working robots (blue RPG windows)
-  const bf = Math.round(Math.max(10, Math.min(14, 5.6 * s)));
+  const bf = Math.round(Math.max(11, Math.min(14, 5.6 * s)));
   c.font = `600 ${bf}px ${PIX}`;
   for (const r of robots.values()) {
     let text = null, color = '#ffffff';
