@@ -25,13 +25,14 @@ if (LVTEST) window.addEventListener('keydown', (e) => {
 let selectedId = null, hoverId = null, connected = false, lastData = null;
 
 // ---------------- camera ----------------
+let camVW = VW; // visible office width the camera frames; eases out when the annex opens
 const cam = { zoom: 1, px: 0, py: 0, tz: 1, tpx: 0, tpy: 0, s: 1, ox: 0, oy: 0, w: 0, h: 0, dpr: 1 };
 // "Fit" fills the view edge to edge (cover); if the screen's shape is very different, crop at most 20%
-const fitScale = () => { const contain = Math.min(cam.w / WPX, cam.h / HPX), cover = Math.max(cam.w / WPX, cam.h / HPX); return Math.min(cover, contain * 1.25); };
+const fitScale = () => { const contain = Math.min(cam.w / camVW, cam.h / HPX), cover = Math.max(cam.w / camVW, cam.h / HPX); return Math.min(cover, contain * 1.25); };
 // keep the office covering the view: you can pan to see the edges, never into the void
-function clampPan(s, px, py) { const ex = Math.max(0, (WPX * s - cam.w) / 2), ey = Math.max(0, (HPX * s - cam.h) / 2); return [Math.max(-ex, Math.min(ex, px)), Math.max(-ey, Math.min(ey, py))]; }
+function clampPan(s, px, py) { const ex = Math.max(0, (camVW * s - cam.w) / 2), ey = Math.max(0, (HPX * s - cam.h) / 2); return [Math.max(-ex, Math.min(ex, px)), Math.max(-ey, Math.min(ey, py))]; }
 // camera targets: input sets targets, the frame loop eases toward them (smooth zoom / pan / focus)
-function camTarget(z, wx, wy, sx, sy) { const st = fitScale() * z; cam.tz = z; [cam.tpx, cam.tpy] = clampPan(st, sx - wx * st - (cam.w - WPX * st) / 2, sy - wy * st - (cam.h - HPX * st) / 2); }
+function camTarget(z, wx, wy, sx, sy) { const st = fitScale() * z; cam.tz = z; [cam.tpx, cam.tpy] = clampPan(st, sx - wx * st - (cam.w - camVW * st) / 2, sy - wy * st - (cam.h - HPX * st) / 2); }
 function camReset() { cam.tz = 1; cam.tpx = 0; cam.tpy = 0; }
 function easeCam(dt) { const k = 1 - Math.exp(-dt * 10); cam.zoom += (cam.tz - cam.zoom) * k; cam.px += (cam.tpx - cam.px) * k; cam.py += (cam.tpy - cam.py) * k; if (Math.abs(cam.tz - cam.zoom) < 1e-4) cam.zoom = cam.tz; }
 function resize() {
@@ -41,7 +42,7 @@ function resize() {
 function updateCam() {
   cam.s = fitScale() * cam.zoom;
   [cam.px, cam.py] = clampPan(cam.s, cam.px, cam.py); [cam.tpx, cam.tpy] = clampPan(fitScale() * cam.tz, cam.tpx, cam.tpy);
-  cam.ox = (cam.w - WPX * cam.s) / 2 + cam.px; cam.oy = (cam.h - HPX * cam.s) / 2 + cam.py;
+  cam.ox = (cam.w - camVW * cam.s) / 2 + cam.px; cam.oy = (cam.h - HPX * cam.s) / 2 + cam.py;
 }
 const toScreen = (x, y) => [cam.ox + x * cam.s, cam.oy + y * cam.s];
 const clampBox = (x, size, max, pad = 4) => Math.max(pad, Math.min(max - size - pad, x));
@@ -63,7 +64,7 @@ function handleClick(e) {
   const sel = robots.get(selectedId);
   const rect = view.getBoundingClientRect(); const [wx, wy] = toWorld(e.clientX - rect.left, e.clientY - rect.top);
   const tx = Math.floor(wx / TS), ty = Math.floor(wy / TS);
-  if (!sel || wx < 0 || wy < 0 || wx >= WPX || wy >= HPX) { selectedId = null; renderPanel(true); return; }
+  if (!sel || wx < 0 || wy < 0 || wx >= VW || wy >= HPX) { selectedId = null; renderPanel(true); return; }
   const t = performance.now() / 1000;
   const res = sel.command(tx, ty, t);
   markers.push({ x: tx * TS + 8, y: ty * TS + 8, ok: res === 'ok' || res === 'spot', until: t + (res === 'busy' || res === 'blocked' ? 0.9 : 1.6), born: t });
@@ -80,7 +81,7 @@ view.addEventListener('mouseleave', () => { mouseWorld = null; hoverId = null; }
 view.addEventListener('wheel', (e) => {
   e.preventDefault(); const rect = view.getBoundingClientRect(); const mx = e.clientX - rect.left, my = e.clientY - rect.top;
   // anchor on the point under the cursor, measured against where the camera is heading
-  const st = fitScale() * cam.tz, ox = (cam.w - WPX * st) / 2 + cam.tpx, oy = (cam.h - HPX * st) / 2 + cam.tpy;
+  const st = fitScale() * cam.tz, ox = (cam.w - camVW * st) / 2 + cam.tpx, oy = (cam.h - HPX * st) / 2 + cam.tpy;
   const wx = (mx - ox) / st, wy = (my - oy) / st; const nz = Math.max(0.6, Math.min(5, cam.tz * Math.exp(-e.deltaY * 0.0018)));
   camTarget(nz, wx, wy, mx, my);
 }, { passive: false });
@@ -247,6 +248,27 @@ function startDemo() {
 }
 
 // ---------------- render loop ----------------
+// ---------------- the office grows: open the annex when the pods run out ----------------
+// pods needed = one per live session, plus one for every 4 more robots on that team (TEST robots don't count)
+function podsNeeded() {
+  const teams = new Map();
+  for (const r of robots.values()) if (!r.sess.isTest && !r.dead && !r.leaveNow) teams.set(teamOf(r), (teams.get(teamOf(r)) || 0) + 1);
+  let n = 0; for (const c of teams.values()) n += Math.ceil(c / 4); return n;
+}
+const ANNEX_FORCE = +(new URLSearchParams(location.search).get('annex') || 0); // ?annex=1|2 previews the annex
+let nextGrowCheck = 0;
+function growOffice(t) {
+  if (t < nextGrowCheck) return; nextGrowCheck = t + 1;
+  const want = Math.max(ANNEX_FORCE, podsNeeded() > pods.length ? wingStage + 1 : wingStage);
+  if (want <= wingStage || !openWing(wingStage + 1)) return;
+  const r = ROOMS.annex; ROOM_LABELS.annex = [(r.x0 + r.x1 + 1) / 2, 24.65];
+  const cx = ((wingStage === 1 ? r.x0 : WING[2].x0) + r.x1 + 1) / 2 * TS, cy = 13 * TS;
+  emit({ kind: 'glyph', ch: wingStage === 1 ? 'THE OFFICE IS GROWING!' : 'ANNEX EXPANDED!', x: cx, y: cy - 20, vy: -6, life: 3.5, color: '#ffd84a' });
+  emit({ kind: 'glyph', ch: '+4 pods', x: cx, y: cy, vy: -6, life: 3.5, color: '#ffffff' });
+  for (let i = 0; i < 60; i++) emit({ x: cx + rnd(-60, 60), y: cy + rnd(-120, 120), vx: rnd(-20, 20), vy: rnd(-50, -10), grav: 60, life: rnd(1, 2.2), color: pick(['#ffd84a', '#ff6b9d', '#62e6ff', '#7dff9a', '#ffffff']) });
+  renderPanel(true);
+}
+
 let lastT = performance.now() / 1000;
 function frame() {
   window.__frames = (window.__frames || 0) + 1;
@@ -277,6 +299,7 @@ function frame() {
   drawLights(wg, t);
 
   // --- screen ---
+  growOffice(t); if (camVW !== VW) { camVW += (VW - camVW) * (1 - Math.exp(-dt * 2.5)); if (Math.abs(VW - camVW) < 0.5) camVW = VW; }
   easeCam(dt); updateCam();
   ctx.setTransform(cam.dpr, 0, 0, cam.dpr, 0, 0);
   ctx.fillStyle = '#0b0e1a'; ctx.fillRect(0, 0, cam.w, cam.h);
@@ -284,7 +307,7 @@ function frame() {
   // nearest-neighbour when zoomed in (crisp pixels); cheap bilinear for in-between scales; 'high' only for strong downscales (it's ~10x slower)
   const kScale = cam.s * cam.dpr / RES;
   ctx.imageSmoothingEnabled = kScale < 1.6 && Math.abs(kScale - Math.round(kScale)) > 0.04; ctx.imageSmoothingQuality = kScale < 0.6 ? 'high' : 'low';
-  ctx.drawImage(world, cam.ox, cam.oy, WPX * cam.s, HPX * cam.s);
+  ctx.drawImage(world, 0, 0, Math.ceil(camVW * RES), HPX * RES, cam.ox, cam.oy, Math.ceil(camVW * RES) / RES * cam.s, HPX * cam.s);
   drawOverlay(t);
   requestAnimationFrame(frame);
 }
@@ -400,7 +423,7 @@ function drawOverlayInner(t) {
   const sel = robots.get(selectedId);
   if (sel && mouseWorld && !hoverId && !(drag && drag.moved)) {
     const [mx, my] = mouseWorld; const tx = Math.floor(mx / TS), ty = Math.floor(my / TS);
-    if (mx >= 0 && my >= 0 && mx < WPX && my < HPX) {
+    if (mx >= 0 && my >= 0 && mx < VW && my < HPX) {
       const tile = at(tx, ty); const spotHere = spots.find((p) => (!p.occupant || p.occupant === sel) && ((p.ax === tx && p.ay === ty) || Math.hypot(p.px / TS - (tx + 0.5), (p.py - 6) / TS - (ty + 0.5)) < 1.9));
       const ok = !sel.busy && ((tile && !tile.solid) || spotHere);
       const [sx, sy] = toScreen(tx * TS, ty * TS); const ts = TS * s, pulse = 0.7 + 0.3 * Math.sin(t * 6);
@@ -655,4 +678,5 @@ window.addEventListener('keydown', (e) => { if (e.key === 'f') camReset(); if (e
 
 connect();
 renderTop();
-requestAnimationFrame(frame);
+// start once every script has run (hud.js loads after this file; the bigger world can let a frame sneak in before it)
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(frame)); else requestAnimationFrame(frame);

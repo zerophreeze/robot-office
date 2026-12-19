@@ -90,3 +90,10 @@
 - **Checked:** `npm test` 6/6. Live `?lvtest`: sent Cog-18 to the table → invited Beep-77 → both playing with timers 19/19 → ended Beep-77's turn → Cog-18 said "GG!" and left 2.7 s later. Right after page load (others still walking out of the elevator) Cog-18 correctly said "Nobody to play with…" and left. Screenshot shows two robots and the ball in play. No errors.
 - **Kept.**
 - **Next 3:** #1 going home (office life), #13 worker hand-off walk (office life), #10 hover tooltip (clarity).
+
+### Run 11 — your request: the office grows with the number of sessions and robots
+- **Changed:** `world.js` reserves room east of the office for an **Annex Workspace**, hidden until needed. `main.js` checks once a second how many pods the office needs (one per live session, plus one for every 4 more robots on a team; TEST robots don't count). When that's more than the office has, the next stage opens with a "THE OFFICE IS GROWING! +4 pods" burst of confetti, and the camera eases out to show it. Stage 1 is a strip with 4 pods, doors from the Game Room and the Charging Bay, a window and a plant; stage 2 makes it twice as wide with 4 more pods (12 pods / 48 desks in total). New sessions claim the new pods like any other. The wing stays open until the page is reloaded (it doesn't close while robots may be sitting in it). `?annex=1` or `?annex=2` previews it.
+- **Also fixed:** with the bigger world, the first animation frame could run before `hud.js` had loaded, which froze the office on its first frame. The frame loop now starts once all scripts have run.
+- **Checked:** `npm test` 6/6. Demo mode (9 sessions): stage 1 opened after ~1.5 s, stage 2 a second later; robots took desks in the annex; 60 fps; no errors (checked 3 reloads). `?annex=1` zoomed on the joint: walls, doors and window line up; paths from the old office to annex desks work. The live office (2 sessions) stays at its normal size.
+- **Kept.**
+- **Next 3:** #1 going home (office life), #13 worker hand-off walk (office life), #10 hover tooltip (clarity).

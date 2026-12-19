@@ -93,6 +93,10 @@ session are tagged `session`.
 
 Every robot gets its own paint job from its session id: one of 8 finishes (white, pastel, graphite, bold, metal, cream, two-tone), its own colour, an accent that matches or contrasts, and one of 8 eye colours. On top of that come the head, antenna, eyes and wheels or legs, so two robots rarely look alike. The project colour stays on pod signs and in the panel.
 
+### The office grows
+
+When there are more sessions (and sub-agent robots) than pods, an **Annex Workspace** opens on the east side, with 4 more pods each time, up to 12 pods. The camera pulls back to show it. Add `?annex=1` or `?annex=2` to the URL to preview it.
+
 ### Table tennis
 
 Ping pong always takes two. A robot that wants to play invites an idle colleague over ("@Beep-77 ping pong? 🏓"); with nobody free it finds something else to do. When one player leaves, the other wraps up with a "GG!".

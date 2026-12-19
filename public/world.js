@@ -5,7 +5,9 @@
 //  outlines, warm palette). Motion is smooth: everything is rasterised at RES×
 //  so robots, particles and the camera move in sub-pixel steps.
 // ============================================================================
-const TS = 16, MW = 36, MH = 26, WPX = MW * TS, HPX = MH * TS;
+// the office is BASE_W tiles wide; an annex wing (up to WING_W more) opens on the east side when the office fills up
+const TS = 16, BASE_W = 36, WING_W = 20, MW = BASE_W + WING_W, MH = 26, WPX = MW * TS, HPX = MH * TS;
+let EAST = BASE_W - 1, VW = BASE_W * TS; // current east outer wall (tile) and visible world width (px)
 
 // ---------- small helpers ----------
 const RES = 3;
@@ -82,10 +84,10 @@ const ROOMS = {
 };
 for (const [id, r] of Object.entries(ROOMS)) floorRect(r.x0, r.y0, r.x1, r.y1, r.floor, id);
 // outer walls
-hwall(1, MW - 2, 0, 2, null);
-vwall(0, 0, 0, MH - 1); vwall(MW - 1, 0, MW - 1, MH - 1); vwall(0, MH - 1, MW - 1, MH - 1);
+hwall(1, BASE_W - 2, 0, 2, null);
+vwall(0, 0, 0, MH - 1); vwall(EAST, 0, EAST, MH - 1); vwall(0, MH - 1, EAST, MH - 1);
 for (let x = 1; x <= 21; x++) grid[0][x].faceRoom = grid[1][x].faceRoom = grid[2][x].faceRoom = 'work';
-for (let x = 22; x <= MW - 2; x++) grid[0][x].faceRoom = grid[1][x].faceRoom = grid[2][x].faceRoom = 'game';
+for (let x = 22; x <= BASE_W - 2; x++) grid[0][x].faceRoom = grid[1][x].faceRoom = grid[2][x].faceRoom = 'game';
 // interior walls
 hwall(1, 6, 14, 15, 'pantry'); hwall(7, 13, 14, 15, 'lounge'); hwall(14, 20, 14, 15, 'meeting');
 hwall(22, 34, 9, 10, 'billiard'); hwall(22, 34, 17, 18, 'charge');
@@ -265,10 +267,10 @@ function paintVWall(g, x, y) {
   g.save(); g.beginPath(); g.rect(px, py, TS, TS); g.clip();
   R(g, px, py, TS, TS, VOID);
   if (y === MH - 1) { // bottom outer wall: just the top of the wall is visible
-    const x0 = x === 0 ? 8 : 0, x1 = x === MW - 1 ? 8 : 16;
+    const x0 = x === 0 ? 8 : 0, x1 = x === EAST ? 8 : 16;
     R(g, px + x0, py, x1 - x0, 8, OUT); R(g, px + x0, py + 1, x1 - x0, 6, CAP); R(g, px + x0, py + 1, x1 - x0, 1, CAP_HI); R(g, px + x0, py + 6, x1 - x0, 1, CAP_LO);
-    if (x === 0) R(g, px + 8, py, 1, 8, OUT); if (x === MW - 1) R(g, px + 7, py, 1, 8, OUT);
-  } else if (x === 0 || x === MW - 1) { // outer side walls
+    if (x === 0) R(g, px + 8, py, 1, 8, OUT); if (x === EAST) R(g, px + 7, py, 1, 8, OUT);
+  } else if (x === 0 || x === EAST) { // outer side walls
     const y0 = y === 0 ? py + 3 : py; vStrip(g, px, y0, py + 16, x === 0 ? 8 : 0); if (y === 0) R(g, px + (x === 0 ? 8 : 0), y0, 8, 1, OUT);
   } else { // interior wall seen from above, floors on both sides
     for (const [dx, cx] of [[-1, 0], [1, 12]]) {
@@ -577,7 +579,7 @@ wallDecor.push({ draw: (g) => { blit(g, acUnit, 9 * TS - 3, 12); } });
 const POD_X = [2, 11], POD_Y = [5, 10];
 const mugColors = ['#e74c3c', '#3498db', '#f1c40f', '#9b59b6', '#1abc9c', '#e67e22'];
 const notes = ['#ffe066', '#ff9ec4', '#8fd3ff', null, '#9cf0a8'];
-for (const dy of POD_Y) for (const bx of POD_X) {
+function addPod(bx, dy) {
   const pod = { x: bx, y: dy, desks: [], project: null };
   for (let i = 0; i < 4; i++) {
     const x = bx + i * 2;
@@ -592,8 +594,9 @@ for (const dy of POD_Y) for (const bx of POD_X) {
     d.ax = x + (i % 2); d.ay = dy + 1;
     pod.desks.push(d); desks.push(d);
   }
-  pods.push(pod);
+  pods.push(pod); return pod;
 }
+for (const dy of POD_Y) for (const bx of POD_X) addPod(bx, dy);
 
 // 12×9 CRT screen, chunky pixels
 function drawScreen(g, d, sx, sy, t) {
@@ -954,7 +957,8 @@ for (const s of spots.slice()) {
 function spotAt(x, y) { return spots.find((s) => s.ax === x && s.ay === y); }
 
 // ---------- pre-rendered background ----------
-const bgCanvas = sprite(WPX, HPX, (g) => {
+let bgCanvas = buildBackground();
+function buildBackground() { return sprite(WPX, HPX, (g) => {
   R(g, 0, 0, WPX, HPX, VOID);
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) paintTile(g, x, y);
   // vertical walls run up across the faces of the horizontal walls they meet
@@ -975,7 +979,7 @@ const bgCanvas = sprite(WPX, HPX, (g) => {
   }
   // contact shadows under furniture: flat, slightly offset to the right (90s style)
   for (const [x, by, w] of shadows) { g.fillStyle = 'rgba(30,15,45,0.2)'; RR(g, x + 1, by - 3, w + 2, 5, 2, 'rgba(30,15,45,0.2)'); }
-}, { outline: false });
+}, { outline: false }); }
 
 // ---------- light pools (additive, drawn after everything) ----------
 const glowCache = new Map();
@@ -997,7 +1001,8 @@ function drawLights(g, t) {
   g.restore();
 }
 const SCREEN_GLOW = { code: '#6f8cff', term: '#5dff8a', read: '#dfe8ff', web: '#e8f0ff', agent: '#b08cff', todo: '#fff2b8', think: '#62e6ff', chat: '#ffd9a8', wait: '#ffa63d', done: '#5dff8a', idle: '#6a5cff' };
-for (const d of desks) lights.push({ x: d.x * TS + 16, y: d.y * TS - 8, r: 16, a: 0.35, color: () => SCREEN_GLOW[d.screen] || '#000000', on: () => (d.screen === 'off' ? 0 : d.screen === 'idle' ? 0.3 : 1) });
+const deskLight = (d) => lights.push({ x: d.x * TS + 16, y: d.y * TS - 8, r: 16, a: 0.35, color: () => SCREEN_GLOW[d.screen] || '#000000', on: () => (d.screen === 'off' ? 0 : d.screen === 'idle' ? 0.3 : 1) });
+for (const d of desks) deskLight(d);
 for (const d of laptops) lights.push({ x: d.seatX, y: d.seatY - 8, r: 14, a: 0.3, color: () => SCREEN_GLOW[d.screen] || '#000000', on: () => (d.occupant && d.occupant.state === 'work' && d.screen !== 'off' ? (d.screen === 'idle' ? 0.3 : 1) : 0) });
 arcades.forEach((a) => addLight(a.x * TS + 8, 3 * TS + 6, 16, ['#3d8bff', '#ff4d6d', '#c06bff', '#2fe0b0'][a.i], 0.45, () => (a.busy ? 1 : 0.4)));
 addLight(32 * TS + 8, 2 * TS, 40, '#5fa8ff', 0.3, () => tv.on);
@@ -1009,4 +1014,26 @@ addLight(13 * TS, 1.5 * TS, 36, '#62e6ff', 0.18);
 addLight(27 * TS, 10 * TS - 2, 22, '#ff5ea8', 0.26);
 addLight(6 * TS, 17 * TS, 28, '#e8f6ff', 0.5, () => pantry.fridgeOpen);
 DOCK_X.forEach((x) => addLight(x * TS + 8, 19 * TS, 18, '#5dff8a', 0.4, () => !!spots.find((s) => s.kind === 'charge' && s.ax === x)?.occupant));
-for (const r of Object.values(ROOMS)) for (let x = r.x0 + 5; x < r.x1; x += 10) for (let y = r.y0 + 4; y < r.y1; y += 9) addLight(x * TS, y * TS, 70, '#ffe7c2', 0.04, () => (skyColors().night ? 1.6 : 0));
+const ceilingLights = (r, x0 = r.x0) => { for (let x = x0 + 5; x < r.x1; x += 10) for (let y = r.y0 + 4; y < r.y1; y += 9) addLight(x * TS, y * TS, 70, '#ffe7c2', 0.04, () => (skyColors().night ? 1.6 : 0)); };
+for (const r of Object.values(ROOMS)) ceilingLights(r);
+
+// ---------- the annex: the office grows east when the pods fill up ----------
+// stage 1: a strip with 4 pods (doors from the Game Room and the Charging Bay); stage 2: twice as wide, 4 more pods
+const WING = [null, { x0: BASE_W, x1: 45, podX: 37, window: 39, plant: [45, 3] }, { x0: 46, x1: 54, podX: 46, window: 49, plant: [54, 3] }];
+let wingStage = 0;
+function openWing(stage) {
+  if (stage !== wingStage + 1 || !WING[stage]) return false;
+  const w = WING[stage];
+  if (stage === 1) ROOMS.annex = { name: 'Annex Workspace', x0: w.x0, y0: 3, x1: w.x1, y1: 24, floor: 'carpet' };
+  else ROOMS.annex.x1 = w.x1;
+  floorRect(w.x0, 3, w.x1, 24, 'carpet', 'annex');
+  hwall(stage === 1 ? EAST : w.x0, w.x1, 0, 2, 'work'); // top wall (+ the old outer corner)
+  EAST = w.x1 + 1; VW = (EAST + 1) * TS;
+  vwall(EAST, 0, EAST, MH - 1); vwall(w.x0, MH - 1, EAST, MH - 1);
+  if (stage === 1) { door(BASE_W - 1, 4, BASE_W - 1, 5, 'carpet', 'annex'); door(BASE_W - 1, 21, BASE_W - 1, 22, 'carpet', 'annex'); }
+  for (const dy of [5, 10, 15, 20]) for (const d of addPod(w.podX, dy).desks) deskLight(d);
+  addWindow(w.window); addPlant(w.plant[0], w.plant[1]);
+  ceilingLights(ROOMS.annex, w.x0);
+  wingStage = stage; bgCanvas = buildBackground();
+  return true;
+}
