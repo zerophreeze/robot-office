@@ -687,7 +687,7 @@ addStatic(23, 5, 6, 2, sprite(96, 34, (g) => {
   R(g, 0, 29, 96, 3, '#1f4f8a'); R(g, 3, 32, 3, 2, '#2b303f'); R(g, 90, 32, 3, 2, '#2b303f'); R(g, 46, 32, 4, 2, '#2b303f');
 }), { dy: 2 });
 addDynamic(7 * TS, (g, t) => {
-  const [l, r] = pingpong.players; if (!l && !r) return;
+  const [l, r] = pingpong.players; if (!l || !r) return; // the ball only flies with a player on each side
   const p = (t * 0.9) % 2; const u = p < 1 ? p : 2 - p; const x0 = 23 * TS + 2, x1 = 29 * TS - 2;
   const bx = x0 + (x1 - x0) * u, by = 5 * TS + 10 - Math.abs(Math.sin(u * Math.PI * 2)) * 9;
   R(g, bx, 5 * TS + 19, 2, 1, 'rgba(0,0,0,0.3)'); R(g, bx, by, 2, 2, '#ffffff'); R(g, bx, by + 1, 2, 1, '#ffb347');

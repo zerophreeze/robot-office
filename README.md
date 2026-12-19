@@ -93,6 +93,10 @@ session are tagged `session`.
 
 Every robot gets its own paint job from its session id: one of 8 finishes (white, pastel, graphite, bold, metal, cream, two-tone), its own colour, an accent that matches or contrasts, and one of 8 eye colours. On top of that come the head, antenna, eyes and wheels or legs, so two robots rarely look alike. The project colour stays on pod signs and in the panel.
 
+### Table tennis
+
+Ping pong always takes two. A robot that wants to play invites an idle colleague over ("@Beep-77 ping pong? 🏓"); with nobody free it finds something else to do. When one player leaves, the other wraps up with a "GG!".
+
 ### Feelings
 
 Robots react to what really happens in their session. A failed step gets an annoyed frown and a "?!". Three failures in a row and the robot is stuck: worried face, sweat drop, a little rain cloud, scratching its head between keystrokes. When a step finally works after that, it jumps up with a 💡 ("Got it!!"). If you say no to a step it looks sad, if you interrupt it, it's startled, and when a turn that fought back finally finishes it wipes its brow ("Phew… that was a tough one"). Sub-agent workers have their own feelings too.

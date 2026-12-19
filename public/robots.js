@@ -207,7 +207,8 @@ class Robot {
       const friends = [...robots.values()].filter((r) => r !== this && !r.isWorker && r.mode === 'leisure' && r.state === 'act' && !r.conv && r.alpha >= 1 && r.activity !== 'nap' && r.activity !== 'report');
       if (friends.length) { this.visit(pick(friends)); return; }
     }
-    const s = this.chooseSpot();
+    let s = this.chooseSpot();
+    if (s && s.kind === 'pingpong' && !ppPartnerFor(this, s, now())) s = null; // table tennis needs two: nobody free to play
     if (!s) { this.wander(); return; }
     s.occupant = this; this.spot = s;
     this.walkTo(s.ax, s.ay, () => this.slideTo(s.px, s.py, () => this.startActivity(s, now())));
@@ -262,6 +263,13 @@ class Robot {
     if (this.char.likes.includes(s.kind)) d *= 1.4;
     this.timer = d; this.actT = 0; this.nextFx = 0.5;
     if (s.kind === 'lounge') this.loungeMode = pick(['talk', 'nap', 'look']);
+    if (s.kind === 'pingpong') {
+      const o = ppOther(s).occupant;
+      if (o && o.state === 'act' && o.activity === 'pingpong') { const g = rnd(18, 32); this.timer = o.timer = g; emit({ kind: 'glyph', ch: '🏓', x: (ppL.px + ppR.px) / 2, y: ppL.py - 30, vy: -8, life: 1.4, color: '#ffffff' }); } // both here: game on, same length
+      else if (!o && !ppPartnerFor(this, s, t)) { this.say(pick(['Nobody to play with…', 'Ping pong for one? Nah.']), t, { kind: 'self' }); this.timer = 2.5; }
+      else this.timer = 40; // wait for the partner to walk over
+      this.ppAlone = 0;
+    }
   }
 
   sitAtDesk(t) { this.state = 'work'; this.sitting = true; this.face = this.desk?.face || 'up'; this.activity = 'work'; }
@@ -430,6 +438,11 @@ class Robot {
   updateActivity(dt, t) {
     this.timer -= dt; this.actT += dt; this.nextFx -= dt;
     const k = this.activity;
+    if (k === 'pingpong' && this.spot) { // the game ends when the other player walks off (or never turns up)
+      const o = ppOther(this.spot).occupant, playing = o && o.state === 'act' && o.activity === 'pingpong';
+      this.ppAlone = o ? 0 : (this.ppAlone || 0) + dt;
+      if ((this.ppAlone > 1.5 || (!playing && this.actT > 25)) && this.timer > 1) { this.timer = 1; if (this.actT > 4) this.say(pick(['Good game!', 'GG!', 'Rematch later?']), t, { kind: 'self' }); }
+    }
     if (this.conv && this.conv.partner && !this.sitting && !FIXED_FACING.has(k)) this.faceToward(this.conv.partner);
     if (this.nextFx <= 0) {
       this.nextFx = 1;
@@ -517,6 +530,30 @@ function updateChatter(list, t) {
 }
 
 // keep shared props (TV on, pool active, fridge open…) in sync with who is doing what
+// ---------- table tennis: always two players ----------
+const ppOther = (s) => (s === ppL ? ppR : ppL);
+// make sure someone will play on the other side; if the side is free, invite an idle robot over
+function ppPartnerFor(asker, s, t) {
+  const side = ppOther(s);
+  if (side.occupant && side.occupant !== asker) return true;
+  const free = [...robots.values()].filter((r) => r !== asker && !r.busy && !r.dead && r.alpha >= 1 && r.mode === 'leisure' && !r.conv && !r.visiting &&
+    (r.state === 'act' || r.state === 'walk' || r.state === 'idle') && !/^(pingpong|nap|report|charge)$/.test(r.activity || ''));
+  if (!free.length) return false;
+  free.sort((a, b) => (b.char.likes.includes('pingpong') - a.char.likes.includes('pingpong')) || (Math.hypot(a.x - asker.x, a.y - asker.y) - Math.hypot(b.x - asker.x, b.y - asker.y)));
+  const mate = free[0];
+  side.occupant = mate; // hold the other side for them
+  asker.say(`@${mate.name} ping pong? 🏓`, t, { to: mate.id, kind: 'chat' });
+  later(1.4, (tt) => {
+    if (mate.dead || mate.busy || side.occupant !== mate) { if (side.occupant === mate) side.occupant = null; return; }
+    mate.say(pick(['You’re on!', 'Ooh, rematch!', 'Prepare to lose!', 'Loser buys the oil!', lineFor(mate, 'ack')]), tt, { to: asker.id, kind: 'chat' });
+    const go = () => { mate.mode = 'leisure'; mate.conv = null; mate.cmdTarget = null; mate.spot = side; side.occupant = mate;
+      mate.walkTo(side.ax, side.ay, () => mate.slideTo(side.px, side.py, () => mate.startActivity(side, now()))); };
+    if (mate.spot && mate.spot !== side && (mate.state === 'act' || mate.state === 'slide')) mate.leaveSpot(go);
+    else { if (mate.spot && mate.spot !== side && mate.spot.occupant === mate) mate.spot.occupant = null; mate.spot = null; go(); }
+  });
+  return true;
+}
+
 function syncProps(robots) {
   const acting = (kind) => robots.filter((r) => r.state === 'act' && r.activity === kind);
   tv.on = acting('tv').length > 0;

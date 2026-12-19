@@ -84,3 +84,9 @@
 - **Checked:** `npm test` 6/6. Live `?lvtest`: sampled motion while moving: hover/float bob 0, arms 0, legs 0; legged and jet-boot robots still walk normally. 60 fps, no errors. Browser-only change.
 - **Kept.**
 - **Next:** your request: table tennis always played by two robots, inviting an idle robot.
+
+### Run 10 — your request: table tennis always has two players
+- **Changed:** `robots.js`. A robot that picks the ping-pong table first makes sure someone will play the other side: it invites the nearest idle robot (preferring ones that like ping pong) with "@Name ping pong? 🏓"; the friend answers and walks over, and the other side is held for them. If nobody is free, the robot skips the table (on its own choice) or says "Nobody to play with…" and leaves (when you sent it there). Both players get the same game length, and when one walks off (called to a desk, or the game ends) the other says "GG!"/"Good game!" and leaves within about 2 s. A player waiting for a partner who never comes gives up after 25 s. `world.js`: the ball only flies when both sides are taken.
+- **Checked:** `npm test` 6/6. Live `?lvtest`: sent Cog-18 to the table → invited Beep-77 → both playing with timers 19/19 → ended Beep-77's turn → Cog-18 said "GG!" and left 2.7 s later. Right after page load (others still walking out of the elevator) Cog-18 correctly said "Nobody to play with…" and left. Screenshot shows two robots and the ball in play. No errors.
+- **Kept.**
+- **Next 3:** #1 going home (office life), #13 worker hand-off walk (office life), #10 hover tooltip (clarity).
