@@ -8,7 +8,7 @@
 
 ## Ideas (ranked)
 1. [office life] Going home: when a session exits, its robot walks to the elevator and leaves instead of popping out.
-2. [bug] `live` in `/api/state` is true for any session sharing a folder with a running claude; make it per-session.
+2. ~~moved to #11~~
 3. [clarity] Pod sign shows how long the session has been working / idle ("idle 12m").
 4. [clarity] Top-bar counters (working / need you / on break) are clickable and jump to those robots.
 5. [office life] Real reaction: when a Bash step fails, the robot shows a short frustrated puff; when it then succeeds, a small cheer.
@@ -17,6 +17,7 @@
 8. [polish] Cover-fit camera crops the bottom row of room labels; nudge the view so labels stay visible.
 9. [office life] After a turn finishes, the robot stands up, stretches, and wanders to the pantry for coffee.
 10. [clarity] Hover a robot on the map to see a one-line tooltip: name, session, what it's doing now.
+11. [bug, invisible] `live` in `/api/state` is true for any session sharing a folder with a running claude; make it per-session.
 
 ## Runs
 
@@ -25,3 +26,10 @@
 - **Checked:** new `test/session-exit.test.js` (running stays, exited hidden, process exit removes robot, resume returns) passes, and fails on the old code. Restarted the app (server change needed it): the exited "Steam top and trending games" session is gone; both running sessions still shown. Screenshot looked right, 60 fps.
 - **Kept.**
 - **Next 3:** #2 per-session `live` flag (bug), #3 pod sign time (clarity), #1 going home (office life).
+
+### Run 2 — clarity: status tags were cut off at the edge of the map
+- **Changed:** `public/main.js` clamps each robot's status tag / speech bubble inside the map view (4 px margin), so a robot at the leftmost desk shows its whole "›_ Bash · …" tag instead of half of it. Only the box moves; the robot stays put.
+- **Checked:** `npm test` passes (1/1). Screenshot of the running app before (tag started off-screen) and after (tag fully visible with its icon); other tags and pod signs unchanged, no errors. Browser-only change, no restart.
+- **Kept.**
+- **Skipped #2 for now:** the wrong `live` flag isn't used anywhere in the page, so it can't show you a wrong state; moved down to #11.
+- **Next 3:** #3 pod sign time (clarity), #1 going home (office life), #6 coins (tycoon).

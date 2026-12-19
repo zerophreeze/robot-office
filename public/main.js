@@ -29,6 +29,7 @@ function updateCam() {
   cam.ox = (cam.w - WPX * cam.s) / 2 + cam.px; cam.oy = (cam.h - HPX * cam.s) / 2 + cam.py;
 }
 const toScreen = (x, y) => [cam.ox + x * cam.s, cam.oy + y * cam.s];
+const clampBox = (x, size, max, pad = 4) => Math.max(pad, Math.min(max - size - pad, x));
 const toWorld = (x, y) => [(x - cam.ox) / cam.s, (y - cam.oy) / cam.s];
 window.addEventListener('resize', resize); resize();
 
@@ -352,8 +353,9 @@ function drawOverlayInner(t) {
     const [sx, sy0] = toScreen(r.x, r.y - (r.sitting ? 36 : 42) - stagger * 10); const sy = sy0 - (waiting ? Math.abs(Math.sin(t * 4)) * 4 : 0);
     const maxW = r.state === 'work' ? Math.max(50, 60 * s) : 170;
     const tx = fitText(c, text, maxW); const w = c.measureText(tx).width + bf * 0.9, h = bf * 1.25;
-    pixBox(c, sx - w / 2, sy - h - u * 3, w, h, waiting ? { u, bg: '#ffb347', border: '#fff1d0' } : { u, grad: ['#33449a', '#18225a'], border: '#dfe6ff' });
-    c.fillStyle = waiting ? '#3a2200' : color; c.fillText(tx, sx, sy - h / 2 - u * 3 + 1);
+    const bx = clampBox(sx - w / 2, w, cam.w), by = clampBox(sy - h - u * 3, h, cam.h); // keep tags on screen near the edges
+    pixBox(c, bx, by, w, h, waiting ? { u, bg: '#ffb347', border: '#fff1d0' } : { u, grad: ['#33449a', '#18225a'], border: '#dfe6ff' });
+    c.fillStyle = waiting ? '#3a2200' : color; c.fillText(tx, bx + w / 2, by + h / 2 + 1);
   }
   // ---- click-to-move feedback: hovered target tile + markers + pending destinations ----
   const sel = robots.get(selectedId);
