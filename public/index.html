@@ -34,6 +34,7 @@
   .stat { display: flex; align-items: baseline; gap: 7px; padding: 3px 11px; font-size: 14px; color: var(--muted); }
   .stat b { font: 700 18px var(--silk); color: var(--text); text-shadow: 2px 2px 0 var(--out); }
   .stat.working b { color: var(--green); } .stat.waiting b { color: var(--amber); }
+  .stat[data-status] { cursor: pointer; } .stat[data-status]:hover { filter: brightness(1.25); } .stat[data-status]:active { transform: translateY(1px); }
   .tbtn { color: var(--text); padding: 4px 12px; cursor: pointer; font: 700 13px var(--silk); text-shadow: 1px 1px 0 var(--out); }
   .tbtn:hover { filter: brightness(1.15); } .tbtn:active { transform: translateY(2px); }
   main { position: relative; min-width: 0; }
@@ -219,9 +220,9 @@
     <span id="conn" class="conn"><span id="conn-label">connecting…</span></span>
     <div id="tray" class="tray" title="Robots that need you · press N to jump to the next one"></div>
     <div class="stats">
-      <div class="stat working win"><b id="stat-working">0</b><span>working</span></div>
-      <div class="stat waiting win"><b id="stat-waiting">0</b><span>need you</span></div>
-      <div class="stat win"><b id="stat-idle">0</b><span>on break</span></div>
+      <div class="stat working win" data-status="working" title="Click to jump to the robots that are working"><b id="stat-working">0</b><span>working</span></div>
+      <div class="stat waiting win" data-status="waiting" title="Click to jump to the robots that need you"><b id="stat-waiting">0</b><span>need you</span></div>
+      <div class="stat win" data-status="idle" title="Click to jump to the robots on a break"><b id="stat-idle">0</b><span>on break</span></div>
       <button class="tbtn win" id="alert-btn">🔕</button>
       <button class="tbtn win" id="fit-btn" title="Fit office to screen (F)">Fit</button>
       <button class="tbtn win" id="toggle-panel" title="Toggle side panel">☰</button>

@@ -68,6 +68,13 @@ function flashAsk(id) {
     el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
   }, 60);
 }
+// top-bar counters: each click jumps to the next robot with that status
+document.querySelectorAll('.stat[data-status]').forEach((el) => el.addEventListener('click', () => {
+  const list = [...robots.values()].filter((r) => !r.gone && r.status === el.dataset.status).sort((a, b) => a.id.localeCompare(b.id));
+  if (!list.length) return;
+  const i = list.findIndex((r) => r.id === selectedId);
+  openRobot(list[(i + 1) % list.length].id);
+}));
 function nextAttention() {
   const list = attention(); if (!list.length) return;
   const i = list.findIndex((a) => a.r.id === selectedId);

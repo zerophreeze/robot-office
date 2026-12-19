@@ -11,7 +11,7 @@
 1. [office life] Going home: when a session exits, its robot walks to the elevator and leaves instead of popping out.
 2. ~~moved to #11~~
 3. ~~DONE run 3~~ [clarity] Pod sign shows how long the session has been working / idle.
-4. [clarity] Top-bar counters (working / need you / on break) are clickable and jump to those robots.
+4. ~~DONE run 14~~ [clarity] Top-bar counters (working / need you / on break) are clickable and jump to those robots.
 5. ~~covered by run 5 (emotions)~~ [office life] Real reaction: when a Bash step fails, the robot shows a short frustrated puff; when it then succeeds, a small cheer.
 6. [tycoon] Coins: each finished real turn earns coins, shown in the top bar, kept in localStorage.
 7. [tycoon] Spend coins on one decor item (plants / posters) placed in the office.
@@ -20,6 +20,7 @@
 10. ~~DONE run 13~~ [clarity] Hover a robot on the map to see a one-line tooltip: name, session, what it's doing now.
 11. ~~DONE run 12~~ [bug, invisible] `live` in `/api/state` is true for any session sharing a folder with a running claude; make it per-session.
 12. ~~checked run 7: not a bug~~ A robot's name looked different between the panel and the map script in one run 4 screenshot (Atom-88 vs Atom-62); check names are stable per session across reloads.
+14. [bug] Robots that grabbed a laptop seat before the annex opened stay on laptops while annex pods sit empty (seen in demo, run 14); move them to a free pod.
 13. [office life] Sub-agent workers are so quick (a 5 s worker) that they vanish before reaching a seat; let a finished worker walk over and hand its report to its lead before leaving.
 
 ## Runs
@@ -109,3 +110,10 @@
 - **Checked:** `npm test` 7/7. Live office at 2× density: hovered Atom-62 shows "Atom-62 · The Perfectionist" over a green "“Pixel-agents-style robot of…” · Heading to desk…". No errors. (My screenshot tool's headless Chrome now starts slower than its 10 s connect wait; raised it to 30 s. Scratch tool only, not in the repo.)
 - **Kept.**
 - **Next 3:** #4 clickable top-bar counters (clarity), #1 going home (office life), #13 worker hand-off walk (office life).
+
+### Run 14 — clarity: top-bar counters jump to those robots (idea #4)
+- **Changed:** `index.html` + `hud.js`. Clicking "working", "need you" or "on break" zooms to the next robot with that status and opens its card; each click steps to the next one and wraps around (stable order, by session). A counter at 0 does nothing. The counters now show a pointer cursor, light up on hover and have a tooltip.
+- **Checked:** `npm test` 7/7. Demo mode: refreshed the counter and clicked through in the same instant: 3 working → 3 distinct robots, then back to the first; "on break" jumped to an idle robot; the screenshot shows the selected robot zoomed with its card open. Cursor is a pointer.
+- **Found:** a bug from run 11: robots that took a laptop seat before the annex opened keep working there while annex pods sit empty. Added as idea #14.
+- **Kept.**
+- **Next 3:** #14 laptop robots move into free annex pods (bug), #1 going home (office life), #13 worker hand-off walk (office life).
