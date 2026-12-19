@@ -390,7 +390,7 @@ function scan() {
   for (const [id, s] of sessions) {
     if (procs.has(id)) { s.hadProc = true; s.goneSince = 0; }
     else if (s.hadProc && !s.goneSince) s.goneSince = now;
-    const live = procs.has(id) || (liveDirs.has(s.dirName) && isNewestInDir(s));
+    const live = isLive(id, s);
     if (!seen.has(id) || (now - s.mtime > ACTIVE_WINDOW_MS && !live)) sessions.delete(id);
   }
 }
@@ -407,6 +407,9 @@ function findTranscript(sid, cwd) {
   return file;
 }
 
+// a session is live if its own process is running; with older Claude Code (no session files) fall back to
+// "a claude is running in this folder" for the folder's newest session only
+const isLive = (id, s) => procs.has(id) || (liveDirs.has(s.dirName) && isNewestInDir(s));
 function isNewestInDir(s) {
   for (const o of sessions.values()) if (o !== s && o.dirName === s.dirName && o.mtime > s.mtime) return false;
   return true;
@@ -569,7 +572,7 @@ function snapshot() {
       toolCount: s.toolCount,
       level: levelInfo(s),
       mood: moodOf(s),
-      live: liveDirs.has(s.dirName),
+      live: isLive(s.id, s),
       lastActivity: Math.max(s.lastEventTs || 0, s.mtime || 0),
     });
   }

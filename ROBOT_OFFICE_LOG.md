@@ -12,13 +12,13 @@
 2. ~~moved to #11~~
 3. ~~DONE run 3~~ [clarity] Pod sign shows how long the session has been working / idle.
 4. [clarity] Top-bar counters (working / need you / on break) are clickable and jump to those robots.
-5. [office life] Real reaction: when a Bash step fails, the robot shows a short frustrated puff; when it then succeeds, a small cheer.
+5. ~~covered by run 5 (emotions)~~ [office life] Real reaction: when a Bash step fails, the robot shows a short frustrated puff; when it then succeeds, a small cheer.
 6. [tycoon] Coins: each finished real turn earns coins, shown in the top bar, kept in localStorage.
 7. [tycoon] Spend coins on one decor item (plants / posters) placed in the office.
 8. [polish] Cover-fit camera crops the bottom row of room labels; nudge the view so labels stay visible.
 9. [office life] After a turn finishes, the robot stands up, stretches, and wanders to the pantry for coffee.
 10. [clarity] Hover a robot on the map to see a one-line tooltip: name, session, what it's doing now.
-11. [bug, invisible] `live` in `/api/state` is true for any session sharing a folder with a running claude; make it per-session.
+11. ~~DONE run 12~~ [bug, invisible] `live` in `/api/state` is true for any session sharing a folder with a running claude; make it per-session.
 12. ~~checked run 7: not a bug~~ A robot's name looked different between the panel and the map script in one run 4 screenshot (Atom-88 vs Atom-62); check names are stable per session across reloads.
 13. [office life] Sub-agent workers are so quick (a 5 s worker) that they vanish before reaching a seat; let a finished worker walk over and hand its report to its lead before leaving.
 
@@ -97,3 +97,9 @@
 - **Checked:** `npm test` 6/6. Demo mode (9 sessions): stage 1 opened after ~1.5 s, stage 2 a second later; robots took desks in the annex; 60 fps; no errors (checked 3 reloads). `?annex=1` zoomed on the joint: walls, doors and window line up; paths from the old office to annex desks work. The live office (2 sessions) stays at its normal size.
 - **Kept.**
 - **Next 3:** #1 going home (office life), #13 worker hand-off walk (office life), #10 hover tooltip (clarity).
+
+### Run 12 — bug: `live` was true for every session in a folder with a running Claude (idea #11)
+- **Changed:** `server.js`. One `isLive()` rule for both places that need it: a session is live if its own Claude process is running; with older Claude Code (no session files) the folder's newest session only. `/api/state` used a looser per-folder check, so a quiet session next to a running one was reported live, and with newer Claude Code a running session could be reported not live. The page doesn't show `live` yet, so nothing changes on screen. Also marked idea #5 as covered by run 5 (emotions).
+- **Checked:** new `test/live-flag.test.js` (a running and a quiet session in the same folder: only the running one is live). It fails on the old code (`aaaa: false`) and passes now; `npm test` 7/7. Restarted the server I run (server change); `/api/state` shows both running sessions live with their pids; the office reloads with both robots, 60 fps.
+- **Kept.**
+- **Next 3:** #10 hover tooltip (clarity), #4 clickable top-bar counters (clarity), #1 going home (office life).
