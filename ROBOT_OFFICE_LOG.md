@@ -9,7 +9,7 @@
 ## Ideas (ranked)
 1. [office life] Going home: when a session exits, its robot walks to the elevator and leaves instead of popping out.
 2. ~~moved to #11~~
-3. [clarity] Pod sign shows how long the session has been working / idle ("idle 12m").
+3. ~~DONE run 3~~ [clarity] Pod sign shows how long the session has been working / idle.
 4. [clarity] Top-bar counters (working / need you / on break) are clickable and jump to those robots.
 5. [office life] Real reaction: when a Bash step fails, the robot shows a short frustrated puff; when it then succeeds, a small cheer.
 6. [tycoon] Coins: each finished real turn earns coins, shown in the top bar, kept in localStorage.
@@ -33,3 +33,10 @@
 - **Kept.**
 - **Skipped #2 for now:** the wrong `live` flag isn't used anywhere in the page, so it can't show you a wrong state; moved down to #11.
 - **Next 3:** #3 pod sign time (clarity), #1 going home (office life), #6 coins (tycoon).
+
+### Run 3 — clarity: pod signs show how long each session has been busy, idle or waiting
+- **Changed:** `public/main.js` adds a coloured time to each pod nameplate: green `busy 13m` (since your last prompt), grey `idle 29h` (since the last turn ended), amber `waits 2m` (since it started waiting; just `waits` after a page reload, since that start time isn't known). The session name shrinks to make room. All times come from the real transcript; nothing shown if unknown. Choices I made: wording busy/idle/waits, colours match the tray badges, minutes under an hour then hours.
+- **Checked:** `npm test` passes (1/1). Screenshots: live (`busy <1m` on this session, `idle 29h` on FuelUp, which really ended its last turn on Dec 17) and demo (several pods, signs fit, no overlap). No errors. Browser-only change.
+- **Note:** the app had been stopped between runs, so I started it again (no other copy was running).
+- **Kept.**
+- **Next 3:** #1 going home (office life), #6 coins (tycoon), #10 hover tooltip (clarity).

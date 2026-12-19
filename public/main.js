@@ -281,6 +281,15 @@ function wrapText(c, text, maxW, maxLines) {
   if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] = fitText(c, lines[maxLines - 1] + '…', maxW); }
   return lines.map((l) => fitText(c, l, maxW));
 }
+// "busy 3m" / "idle 12m" / "waits 2m" for a pod sign, from real session timestamps
+const dur = (ms) => { const m = Math.floor(ms / 60000); return m < 1 ? '<1m' : m < 60 ? m + 'm' : Math.floor(m / 60) + 'h'; };
+function podSince(r) {
+  const rc = r.sess.recap || {}, now = Date.now();
+  if (r.status === 'waiting') return { text: r.waitSince ? 'waits ' + dur(now - r.waitSince) : 'waits', color: '#ffb347' };
+  if (r.status === 'working') return rc.turnStartTs ? { text: 'busy ' + dur(now - rc.turnStartTs), color: '#7dff9a' } : null;
+  const end = Math.max(r.doneAt || 0, rc.turnEndedTs || 0);
+  return end ? { text: 'idle ' + dur(now - end), color: '#b9c0d4' } : null;
+}
 function fitText(c, text, maxW) { if (c.measureText(text).width <= maxW) return text; let s = text; while (s.length > 1 && c.measureText(s + '…').width > maxW) s = s.slice(0, -1); return s + '…'; }
 const PRETTY = { _thinking: 'thinking…', _writing: 'replying…' };
 // rectangle with pixel-notched corners
@@ -333,10 +342,14 @@ function drawOverlayInner(t) {
     const [sx, sy] = toScreen(pod.x * TS + 64, (pod.y + 2) * TS + 5);
     if (!pod.project) { c.globalAlpha = 0.35; outlinedText(c, 'open pod', sx, sy, '#e8ecf5', OUT, 3); c.globalAlpha = 1; continue; }
     const lead = robots.get(pod.project), name = (lead && (lead.sess.name || lead.sess.title)) || pod.label;
-    const label = fitText(c, name, 96 * s + 20); const w = c.measureText(label).width + pf * 2, h = pf * 1.35;
+    const since = lead ? podSince(lead) : null; // how long this session has been busy / idle / waiting
+    const sw = since ? c.measureText(since.text).width + pf * 0.6 : 0;
+    const label = fitText(c, name, 96 * s + 20 - sw); const lw = c.measureText(label).width, w = lw + pf * 2 + sw, h = pf * 1.35;
     pixBox(c, sx - w / 2, sy - h / 2, w, h, { u, grad: ['#8a5634', '#6b4026'], border: '#d9a46c', shine: 'rgba(255,220,170,0.35)' });
     c.fillStyle = `hsl(${pod.hue},85%,62%)`; c.fillRect(Math.round(sx - w / 2 + pf * 0.45), Math.round(sy - pf * 0.25), Math.round(pf * 0.5), Math.round(pf * 0.5));
-    outlinedText(c, label, sx + pf * 0.3, sy + 1, '#fff6e0', '#3a2213', 3);
+    const lx = sx - w / 2 + pf * 1.3 + lw / 2;
+    outlinedText(c, label, lx, sy + 1, '#fff6e0', '#3a2213', 3);
+    if (since) outlinedText(c, since.text, lx + lw / 2 + pf * 0.6 + (sw - pf * 0.6) / 2, sy + 1, since.color, '#3a2213', 3);
   }
   // status tags over working robots (blue RPG windows)
   const bf = Math.round(Math.max(10, Math.min(14, 5.6 * s)));
