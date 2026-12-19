@@ -1,0 +1,27 @@
+# Robot Office self-improve log
+
+## How it works (learned on run 1)
+- No Claude hooks. `server.js` polls `~/.claude/projects/<dir>/<session>.jsonl` (and sub-agent transcripts) every 1 s and reads `~/.claude/sessions/<pid>.json` for liveness, name and busy/idle/waiting status. Nothing ever writes to Claude's files, so a Claude session can never be slowed down.
+- The browser gets snapshots over SSE `/events`. `public/main.js` (loop, panel, demo), `robots.js` (robot AI, desks), `world.js` (map art), `hud.js` (tray, session card, chat).
+- Tests: `npm test` (`test/*.test.js`, plain Node, throwaway server on a spare port with temp folders).
+- Branch: `self-improve`. Nothing is pushed.
+
+## Ideas (ranked)
+1. [office life] Going home: when a session exits, its robot walks to the elevator and leaves instead of popping out.
+2. [bug] `live` in `/api/state` is true for any session sharing a folder with a running claude; make it per-session.
+3. [clarity] Pod sign shows how long the session has been working / idle ("idle 12m").
+4. [clarity] Top-bar counters (working / need you / on break) are clickable and jump to those robots.
+5. [office life] Real reaction: when a Bash step fails, the robot shows a short frustrated puff; when it then succeeds, a small cheer.
+6. [tycoon] Coins: each finished real turn earns coins, shown in the top bar, kept in localStorage.
+7. [tycoon] Spend coins on one decor item (plants / posters) placed in the office.
+8. [polish] Cover-fit camera crops the bottom row of room labels; nudge the view so labels stay visible.
+9. [office life] After a turn finishes, the robot stands up, stretches, and wanders to the pantry for coffee.
+10. [clarity] Hover a robot on the map to see a one-line tooltip: name, session, what it's doing now.
+
+## Runs
+
+### Run 1 — bug: robots stayed in the office after their session ended
+- **Changed:** `server.js` marks a session ended when its claude process goes away (5 s grace, for a session file being rewritten) or, if no process was ever seen, when the transcript's last record is Claude Code's exit record (`cost-state`). Ended sessions leave the snapshot; a new prompt (resume) brings them back. Before this, an exited session stayed as an idle robot for up to 30 min.
+- **Checked:** new `test/session-exit.test.js` (running stays, exited hidden, process exit removes robot, resume returns) passes, and fails on the old code. Restarted the app (server change needed it): the exited "Steam top and trending games" session is gone; both running sessions still shown. Screenshot looked right, 60 fps.
+- **Kept.**
+- **Next 3:** #2 per-session `live` flag (bug), #3 pod sign time (clarity), #1 going home (office life).

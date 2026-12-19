@@ -302,6 +302,8 @@ function readNew(s, size) {
   for (const line of lines) {
     if (!line || line.length > 4_000_000) continue;
     const lead = /^\{"type":"([^"]+)"/.exec(line); // cheap skip for bookkeeping records
+    // Claude Code writes a cost-state record when the session exits; a new prompt after it means it was resumed
+    if (lead) { if (lead[1] === 'cost-state') s.exited = true; else if (lead[1] === 'user' || lead[1] === 'assistant') s.exited = false; }
     if (lead && !WANTED.has(lead[1])) continue;
     try { applyRecord(s, JSON.parse(line)); } catch { /* ignore malformed */ }
   }
@@ -344,6 +346,8 @@ function scan() {
     track(sid, file, path.basename(path.dirname(file)), st, now); seen.add(sid);
   }
   for (const [id, s] of sessions) {
+    if (procs.has(id)) { s.hadProc = true; s.goneSince = 0; }
+    else if (s.hadProc && !s.goneSince) s.goneSince = now;
     const live = procs.has(id) || (liveDirs.has(s.dirName) && isNewestInDir(s));
     if (!seen.has(id) || (now - s.mtime > ACTIVE_WINDOW_MS && !live)) sessions.delete(id);
   }
@@ -477,10 +481,19 @@ function workersOf(s, now) {
   return out;
 }
 
+// a session has ended when its claude process went away (5 s grace for a session file being rewritten)
+// or, with no process seen, when the transcript's last word is Claude Code's exit record
+function hasEnded(s, now) {
+  if (procs.has(s.id)) return false;
+  if (s.hadProc) return s.goneSince > 0 && now - s.goneSince > 5000;
+  return !!s.exited;
+}
+
 function snapshot() {
   const now = Date.now();
   const list = [];
   for (const s of sessions.values()) {
+    if (hasEnded(s, now)) continue; // the robot goes home when its session exits
     const status = statusOf(s, now);
     let tool = null, detail = null, subagents = 0;
     for (const p of s.pending.values()) {
