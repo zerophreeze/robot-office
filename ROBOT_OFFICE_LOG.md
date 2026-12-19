@@ -7,6 +7,7 @@
 - Branch: `self-improve`. Nothing is pushed.
 
 ## Ideas (ranked)
+0. **[your request, do next]** Level-ups: the longer a session runs, the higher its robots' level, 1–10. Each level-up plays an animation (a grand one at level 10), and each level adds a visible upgrade to the robot (e.g. antenna light, badge, trim colour, cape, halo). Level comes only from real session time and work, never faked; robots in a session share its level.
 1. [office life] Going home: when a session exits, its robot walks to the elevator and leaves instead of popping out.
 2. ~~moved to #11~~
 3. ~~DONE run 3~~ [clarity] Pod sign shows how long the session has been working / idle.
@@ -39,4 +40,4 @@
 - **Checked:** `npm test` passes (1/1). Screenshots: live (`busy <1m` on this session, `idle 29h` on FuelUp, which really ended its last turn on Dec 17) and demo (several pods, signs fit, no overlap). No errors. Browser-only change.
 - **Note:** the app had been stopped between runs, so I started it again (no other copy was running).
 - **Kept.**
-- **Next 3:** #1 going home (office life), #6 coins (tycoon), #10 hover tooltip (clarity).
+- **Next 3:** #0 level-ups (your request, next run), #1 going home (office life), #10 hover tooltip (clarity).
