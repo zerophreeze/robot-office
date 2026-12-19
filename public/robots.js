@@ -220,6 +220,7 @@ class Robot {
   // ---- high level decisions ----
   decide(t) {
     this.activity = null; this.item = null; this.sitting = false; this.cmdTarget = null;
+    if (this.leaveNow && this.gone && !this.isWorker && !this.saidBye) this.sayBye(t);
     if (this.leaveNow) { this.mode = 'leave'; this.walkTo(elevator.tx, 3, () => { this.state = 'despawn'; this.timer = 0.8; elevator.openUntil = performance.now() + 1500; this.face = 'up'; }); return; }
     if (this.wantDesk) {
       const d = assignDesk(this);
@@ -322,6 +323,16 @@ class Robot {
       if (!friend.dead && friend.mode === 'leisure' && friend.state === 'act' && !friend.conv && !friend.busy && !this.conv) startConversation(this, friend, t);
       else this.say(lineFor(this, 'idle', { other: friend.name, a: this.name }), t, { kind: 'self' });
     });
+  }
+
+  // ---- the session ended: say goodbye on the way out; a colleague nearby waves back ----
+  sayBye(t) {
+    this.saidBye = true;
+    this.say(pick(['That’s a wrap — bye! 👋', 'Clocking out. See you!', 'Session’s done, heading home.', 'Logging off. Bye all! 👋', 'Shutting down for today. Later!']), t, { kind: 'self' });
+    emit({ kind: 'glyph', ch: '👋', x: this.x + 8, y: this.y - 44, vy: -10, life: 1.6, color: '#ffffff' });
+    const mate = [...robots.values()].filter((r) => r !== this && !r.dead && !r.gone && r.alpha >= 1 && !r.busy && !r.conv && Math.hypot(r.x - this.x, r.y - this.y) < 140)
+      .sort((a, b) => Math.hypot(a.x - this.x, a.y - this.y) - Math.hypot(b.x - this.x, b.y - this.y))[0];
+    if (mate) later(1.6, (tt) => { if (mate.dead || mate.busy) return; if (!mate.sitting) mate.faceToward(this); mate.say(pick(['Bye {a}! 👋', 'See ya, {a}!', 'Night, {a}!', 'Good work today, {a}.']).replace('{a}', this.name), tt, { to: this.id, kind: 'chat' }); });
   }
 
   // ---- worker: walk to the manager and report back, then leave ----

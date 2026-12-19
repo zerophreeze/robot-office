@@ -8,7 +8,7 @@
 
 ## Ideas (ranked)
 0. ~~DONE run 4~~ **[your request]** Level-ups: the longer a session runs, the higher its robots' level, 1–10. Each level-up plays an animation (a grand one at level 10), and each level adds a visible upgrade to the robot (e.g. antenna light, badge, trim colour, cape, halo). Level comes only from real work, never faked: XP is earned by *active* working time plus how hard it worked (tool steps, files edited, sub-agent workers). Time spent idle or waiting earns nothing, so a long but idle session stays low. Robots in a session share its level.
-1. [office life] Going home: when a session exits, its robot walks to the elevator and leaves instead of popping out.
+1. ~~DONE run 16~~ [office life] Going home: when a session exits, its robot walks to the elevator and leaves instead of popping out.
 2. ~~moved to #11~~
 3. ~~DONE run 3~~ [clarity] Pod sign shows how long the session has been working / idle.
 4. ~~DONE run 14~~ [clarity] Top-bar counters (working / need you / on break) are clickable and jump to those robots.
@@ -123,3 +123,10 @@
 - **Checked:** `npm test` 7/7. Demo (9 sessions): after the annex opened no working robot was left on a laptop and 4 annex pods were in use. Seated a working robot (Juno-26) at a Game Room laptop by hand and triggered the move: it said "Ooh, a real desk!", walked to its team's pod and sat down 5 s later; the laptop seat was freed right away. No errors.
 - **Kept.**
 - **Next 3:** #1 going home (office life), #13 worker hand-off walk (office life), #8 labels cropped by the camera fit (polish).
+
+### Run 16 — office life: robots say goodbye when their session ends (idea #1)
+- **Found:** going home already worked. When a session ends, its robot stands up, walks to the elevator (~6 s) and rides it away, and its desk is freed (checked in demo: Beep-40, stand → walk → elevator → gone, desk free). It just left in silence.
+- **Changed:** `robots.js`. On the way out the robot says a goodbye ("Clocking out. See you!", "Logging off. Bye all! 👋", …) with a 👋, and the nearest colleague on a break (within a few tiles, not busy) turns and waves back ("Bye Cog-18! 👋"). Only for sessions that really ended; sub-agent workers keep their report-and-leave flow.
+- **Checked:** `npm test` 7/7. Demo: ended Volt-80's session → it said "Clocking out. See you!" as it stood up; screenshot shows the bubble on its way out. `?lvtest`: put an idle robot next to a leaving one → "Logging off. Bye all! 👋" / "Bye Cog-18! 👋". No errors.
+- **Kept.**
+- **Next 3:** #13 worker hand-off walk (office life), #8 labels cropped by the camera fit (polish), #6 coins (tycoon). Fewer than 3 open non-tycoon ideas left after these, so the next run should add 5 new ones after playing the app.
