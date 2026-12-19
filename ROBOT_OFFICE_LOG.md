@@ -17,7 +17,7 @@
 7. [tycoon] Spend coins on one decor item (plants / posters) placed in the office.
 8. [polish] Cover-fit camera crops the bottom row of room labels; nudge the view so labels stay visible.
 9. [office life] After a turn finishes, the robot stands up, stretches, and wanders to the pantry for coffee.
-10. [clarity] Hover a robot on the map to see a one-line tooltip: name, session, what it's doing now.
+10. ~~DONE run 13~~ [clarity] Hover a robot on the map to see a one-line tooltip: name, session, what it's doing now.
 11. ~~DONE run 12~~ [bug, invisible] `live` in `/api/state` is true for any session sharing a folder with a running claude; make it per-session.
 12. ~~checked run 7: not a bug~~ A robot's name looked different between the panel and the map script in one run 4 screenshot (Atom-88 vs Atom-62); check names are stable per session across reloads.
 13. [office life] Sub-agent workers are so quick (a 5 s worker) that they vanish before reaching a seat; let a finished worker walk over and hand its report to its lead before leaving.
@@ -103,3 +103,9 @@
 - **Checked:** new `test/live-flag.test.js` (a running and a quiet session in the same folder: only the running one is live). It fails on the old code (`aaaa: false`) and passes now; `npm test` 7/7. Restarted the server I run (server change); `/api/state` shows both running sessions live with their pids; the office reloads with both robots, 60 fps.
 - **Kept.**
 - **Next 3:** #10 hover tooltip (clarity), #4 clickable top-bar counters (clarity), #1 going home (office life).
+
+### Run 13 — clarity: hovering a robot shows its session and what it's doing (idea #10)
+- **Changed:** `main.js`. The name plate under a hovered or selected robot already showed "Name · Personality"; it now has a second line with the session name and what the robot is doing right now (the same text as the panel), green when working, amber when it needs you, grey on a break. Long text is shortened, and the plate stays on screen near the edges.
+- **Checked:** `npm test` 7/7. Live office at 2× density: hovered Atom-62 shows "Atom-62 · The Perfectionist" over a green "“Pixel-agents-style robot of…” · Heading to desk…". No errors. (My screenshot tool's headless Chrome now starts slower than its 10 s connect wait; raised it to 30 s. Scratch tool only, not in the repo.)
+- **Kept.**
+- **Next 3:** #4 clickable top-bar counters (clarity), #1 going home (office life), #13 worker hand-off walk (office life).

@@ -502,9 +502,18 @@ function drawOverlayInner(t) {
   for (const id of new Set([hoverId, selectedId])) {
     const r = robots.get(id); if (!r) continue;
     const [sx, sy] = toScreen(r.x, r.y + 4); const nf = Math.round(Math.max(11, Math.min(15, 5.6 * s))); c.font = `600 ${nf}px ${PIX}`;
-    const label = r.isWorker ? `👷 ${r.name} · ${r.sess.agentType || 'worker'}` : `${r.name} · ${r.char.arch.title}`; const w = c.measureText(label).width + 12, h = nf * 1.3;
-    pixBox(c, sx - w / 2, sy + u * 2, w, h, { u, grad: ['#33449a', '#18225a'], border: id === selectedId ? '#7ff0ff' : '#dfe6ff' });
-    c.fillStyle = '#fff'; c.fillText(label, sx, sy + u * 2 + h / 2 + 1);
+    const label = r.isWorker ? `👷 ${r.name} · ${r.sess.agentType || 'worker'}` : `${r.name} · ${r.char.arch.title}`;
+    // second line: which session, and what it's doing right now (coloured by status)
+    const clip = (txt, n) => (txt.length > n ? txt.slice(0, n - 1) + '…' : txt);
+    const sessName = r.isWorker ? (r.sess.title || r.sess.detail || '') : (r.sess.name || r.sess.title || r.sess.project || '');
+    const line2 = clip((sessName ? `“${clip(sessName, 28)}” · ` : '') + doingText(r), 60);
+    const col2 = r.status === 'waiting' ? '#ffc94a' : r.status === 'working' ? '#7dff9a' : '#c9d1ee';
+    const nf2 = Math.round(nf * 0.85); const w1 = c.measureText(label).width; c.font = `500 ${nf2}px ${PIX}`; const w2 = c.measureText(line2).width;
+    const w = Math.max(w1, w2) + 14, h = nf * 1.3 + nf2 * 1.25;
+    const bx = clampBox(sx - w / 2, w, cam.w);
+    pixBox(c, bx, sy + u * 2, w, h, { u, grad: ['#33449a', '#18225a'], border: id === selectedId ? '#7ff0ff' : '#dfe6ff' });
+    c.font = `600 ${nf}px ${PIX}`; c.fillStyle = '#fff'; c.fillText(label, bx + w / 2, sy + u * 2 + nf * 0.65 + 1);
+    c.font = `500 ${nf2}px ${PIX}`; c.fillStyle = col2; c.fillText(line2, bx + w / 2, sy + u * 2 + nf * 1.3 + nf2 * 0.55);
   }
 }
 
