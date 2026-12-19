@@ -89,6 +89,10 @@ other when they pass, start conversations when they hang out near each other (or
 themselves now and then. Every line is listed in the **Office chatter** log in the side panel. Lines that come from a real
 session are tagged `session`.
 
+### Levels 1–10
+
+Each session's robots level up as the session does real work: XP comes from time spent actually working (2 per minute; idle time and time waiting on you earn nothing), steps taken (½ each), files changed (2 each) and workers started (5 each). Every level-up gets a little jump and a burst of sparks, and level 10 gets a full light show. Each level adds gear: bronze pip → silver bars → gold star → gold belt → red cape → gold shoulder pads → sparkles → glowing aura → halo and rainbow antenna. The side panel shows each robot's level; hover it to see XP to the next one. Levels are worked out from the transcript, so they stay the same after a restart.
+
 ## Never lose your place
 Robot Office is built so you can jump between sessions without reading through terminal scrollback.
 

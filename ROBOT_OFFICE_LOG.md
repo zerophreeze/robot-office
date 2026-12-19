@@ -7,7 +7,7 @@
 - Branch: `self-improve`. Nothing is pushed.
 
 ## Ideas (ranked)
-0. **[your request, do next]** Level-ups: the longer a session runs, the higher its robots' level, 1–10. Each level-up plays an animation (a grand one at level 10), and each level adds a visible upgrade to the robot (e.g. antenna light, badge, trim colour, cape, halo). Level comes only from real work, never faked: XP is earned by *active* working time plus how hard it worked (tool steps, files edited, sub-agent workers). Time spent idle or waiting earns nothing, so a long but idle session stays low. Robots in a session share its level.
+0. ~~DONE run 4~~ **[your request]** Level-ups: the longer a session runs, the higher its robots' level, 1–10. Each level-up plays an animation (a grand one at level 10), and each level adds a visible upgrade to the robot (e.g. antenna light, badge, trim colour, cape, halo). Level comes only from real work, never faked: XP is earned by *active* working time plus how hard it worked (tool steps, files edited, sub-agent workers). Time spent idle or waiting earns nothing, so a long but idle session stays low. Robots in a session share its level.
 1. [office life] Going home: when a session exits, its robot walks to the elevator and leaves instead of popping out.
 2. ~~moved to #11~~
 3. ~~DONE run 3~~ [clarity] Pod sign shows how long the session has been working / idle.
@@ -41,3 +41,10 @@
 - **Note:** the app had been stopped between runs, so I started it again (no other copy was running).
 - **Kept.**
 - **Next 3:** #0 level-ups (your request, next run), #1 going home (office life), #10 hover tooltip (clarity).
+
+### Run 4 — your request: session levels 1–10 with level-up shows and gear
+- **Changed:** new `public/levels.js` (shared by server and page). XP = 2 per minute of *active* work + ½ per step + 2 per file changed + 5 per worker started. Active time is the gaps between transcript records, each capped at 60 s; the gap before a prompt of yours (idle) counts 0, so a long but idle session stays level 1. Thresholds 0/20/50/100/170/260/380/530/720/1000. `server.js` counts XP while reading, and for transcripts over 16 MB (only tail-read for the office) it counts the skipped start in the background; the level is held back until that's done, so it never shows low and then "levels up" falsely. The page: level chip in the side panel (hover: XP to next), gear drawn on robots per level (bronze pip, silver bars, gold star, gold belt, red cape, gold shoulder pads, sparkles, ground aura, halo + rainbow antenna at 10), a level-up jump + spark burst + "LEVEL UP! Lv N" text + a line from the robot, and at level 10 rotating light rays and four waves of rainbow confetti. Level-ups only fire when the real level goes up while you watch — never on page load or restart. Workers share their session's level.
+- **Choices I made:** XP weights, thresholds, gear order and colours. Checked against your real transcripts: the 10.6 h FuelUp loop session → 10, big working sessions → 6–8, short ones → 1–3. Sub-agent work counts as +5 per worker started, not their individual steps (workers vanish 2 min after finishing, which would make levels drop).
+- **Checked:** `npm test` 5/5 (new `test/levels.test.js`: idle earns nothing, waits capped, long idle session stays 1, levels cap at 10, server reports level and counts the skipped start of an 18 MB transcript — this test caught a real bug in the background count). Restarted the app (server change). Live: this session Lv 7, FuelUp Lv 8. Screenshots: gear for levels 1–10 side by side, a level 5 level-up, the level-10 show (rays + confetti), halo in place. 59.7 fps at DPR 2, no errors.
+- **Kept.**
+- **Next 3:** #1 going home (office life), #6 coins (tycoon), #10 hover tooltip (clarity).

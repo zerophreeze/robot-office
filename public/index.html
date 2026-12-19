@@ -68,6 +68,11 @@
   .btitle { color: var(--muted); font-weight: 400; text-shadow: none; }
   .bdoing { color: #cdd3f3; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chip { flex: none; font: 700 10px var(--silk); text-transform: uppercase; padding: 3px 6px 2px; background: #0f1438; box-shadow: 0 0 0 2px var(--out); border: 1px solid currentColor; }
+  .lv { font: 700 9px var(--silk); padding: 1px 4px 0; margin-left: 4px; border-radius: 2px; vertical-align: 1px; color: #3a2213; background: #cd7f32; }
+  .lv.l3 { background: #dfe6f0; } .lv.l4, .lv.l5, .lv.l6, .lv.l7, .lv.l8, .lv.l9 { background: #ffd84a; }
+  .lv.l10 { background: linear-gradient(90deg, #ff6b9d, #ffd84a, #7dff9a, #6bc6ff); animation: lvglow 1.6s ease-in-out infinite; }
+  .lv.l1 { background: #2a3366; color: #b9c0d4; }
+  @keyframes lvglow { 50% { filter: brightness(1.35); } }
   .chip.working { color: var(--green); } .chip.waiting { color: var(--amber); animation: blink 1s steps(2) infinite; } .chip.idle, .chip.done { color: var(--muted); }
   @keyframes blink { 50% { opacity: .4; } }
   .inspector { margin: 0 0 18px; padding: 12px 13px; }
@@ -242,6 +247,7 @@
   </aside>
   <script src="world.js"></script>
   <script src="characters.js"></script>
+  <script src="levels.js"></script>
   <script src="robots.js"></script>
   <script src="main.js"></script>
   <script src="hud.js"></script>

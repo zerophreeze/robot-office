@@ -562,8 +562,84 @@ function drawEyes(g, P, V, kind, cx, ey, side, dir) {
   eye(cx - 5); eye(cx + 3);
 }
 
+// ---------- levels (earned by real work, see levels.js): gear + level-up show ----------
+const lvOf = (r) => (r.sess && r.sess.level && r.sess.level.level) || 0;
+const GOLD = '#ffd84a', GOLD_HI = '#fff3b0', GOLD_LO = '#c9961e';
+function levelUp(r, L, t) {
+  const grand = L >= Levels.MAX_LEVEL;
+  r.lvUpT = t; r.lvUpL = L; r.lvGrand = grand;
+  const burst = (n, spd, rainbow) => {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = spd * (0.5 + Math.random());
+      emit({ kind: 'px', x: r.x, y: r.y - 20, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - spd * 0.6, grav: 70, life: 0.8 + Math.random() * (rainbow ? 1.6 : 0.7),
+        color: rainbow ? hslHex(Math.random() * 360, 95, 65) : pick([GOLD, GOLD_HI, '#ffb347', '#ffffff']), size: Math.random() < 0.35 ? 2 : 1 });
+    }
+  };
+  burst(grand ? 60 : 24, grand ? 55 : 35, grand);
+  emit({ kind: 'glyph', ch: grand ? '★ LEVEL 10 · MAX! ★' : `LEVEL UP!  Lv ${L}`, x: r.x, y: r.y - 52, vy: -7, life: grand ? 4.5 : 2.6, color: grand ? GOLD : '#7dff9a', size: grand ? 1.7 : 1.15 });
+  if (grand) for (let k = 1; k <= 4; k++) later(k * 0.55, () => burst(30, 45 + k * 5, true));
+  if (!r.isWorker) later(0.9, (tt) => r.say(grand ? 'Level 10! Best. Shift. Ever.' : pick([`Level ${L}! Shiny new upgrade.`, `Lv ${L} — feeling stronger.`, `Level up! (${L})`]), tt, { kind: 'self' }));
+}
+// soft ground glow for level 9+, and light rays during the level-10 show (drawn behind the robot)
+function drawLevelGround(g, r, t) {
+  const L = lvOf(r), since = t - (r.lvUpT || -99);
+  if (r.lvGrand && since < 4.5) {
+    const k = Math.min(1, since / 0.4) * Math.min(1, (4.5 - since) / 1), cx = r.x, cy = r.y - 18;
+    g.save(); g.globalAlpha = 0.28 * k * r.alpha; g.fillStyle = GOLD;
+    for (let i = 0; i < 10; i++) { const a = t * 0.8 + i * Math.PI / 5; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a - 0.09) * 46, cy + Math.sin(a - 0.09) * 46); g.lineTo(cx + Math.cos(a + 0.09) * 46, cy + Math.sin(a + 0.09) * 46); g.closePath(); g.fill(); }
+    g.restore();
+  }
+  if (L >= 9) { const p = 0.22 + 0.1 * Math.sin(t * 3 + hash(r.id)); g.globalAlpha = p * r.alpha; ELL(g, r.x, r.y - 0.5, 11, 3.5, L >= 10 ? '#fff0a0' : '#9fd8ff'); g.globalAlpha = 1; }
+}
+// gear on the robot itself: front/back view. layer: 'back' (behind the body) or 'front'
+function drawGearFB(g, r, t, layer, fx, by, hx, hy, front) {
+  const L = lvOf(r); if (L < 2) return;
+  const wave = Math.sin(t * 5 + hash(r.id)) * (r.moving ? 1.2 : 0.5);
+  if (L >= 6 && ((layer === 'back' && front) || (layer === 'front' && !front))) { // cape
+    const cy = by - 15, ch = front ? 15 : 13;
+    RR(g, fx - 8, cy, 16, ch + wave, 2, '#a82b3a'); R(g, fx - 8, cy, 16, 2, '#d8475a');
+    R(g, fx - 8 + (wave > 0 ? 0 : 1), cy + ch - 1 + wave, 3, 1, '#7d1f2b'); R(g, fx + 5, cy + ch - 1 - wave * 0.5, 3, 1, '#7d1f2b');
+    if (!front) { R(g, fx - 1, cy + 2, 2, ch - 3, '#7d1f2b'); }
+  }
+  if (layer !== 'front') return;
+  if (front) {
+    if (L >= 5) { R(g, fx - 6, by - 7, 12, 1, GOLD); R(g, fx - 1, by - 7, 2, 1, GOLD_HI); } // gold belt
+    if (L >= 4) { R(g, fx + 3, by - 12, 3, 1, GOLD); R(g, fx + 4, by - 13, 1, 3, GOLD); R(g, fx + 4, by - 12, 1, 1, '#ffffff'); } // gold star
+    else if (L === 3) { R(g, fx + 3, by - 13, 2, 1, '#e6ecf5'); R(g, fx + 3, by - 11, 2, 1, '#e6ecf5'); }            // silver bars
+    else { R(g, fx + 3, by - 12, 2, 2, '#cd7f32'); R(g, fx + 3, by - 12, 1, 1, '#f0b27a'); }                            // bronze pip
+  }
+  if (L >= 7) { for (const sx of [fx - 9, fx + 5]) { RR(g, sx, by - 15, 4, 3, 1, GOLD); R(g, sx + 1, by - 15, 2, 1, GOLD_HI); } } // shoulder pads
+  drawGearHead(g, r, t, L, hx + 9, hy);
+}
+function drawGearHead(g, r, t, L, cx, hy) {
+  if (L >= 8) { // twinkles
+    for (const [i, ox, oy] of [[0, -13, 2], [1, 12, -3]]) {
+      const a = Math.max(0, Math.sin(t * 2.6 + i * 2.1 + hash(r.id)));
+      if (a < 0.15) continue; g.globalAlpha *= a; const x = cx + ox, y = hy + oy;
+      R(g, x, y - 1, 1, 3, GOLD_HI); R(g, x - 1, y, 3, 1, GOLD_HI); R(g, x, y, 1, 1, '#ffffff'); g.globalAlpha /= a;
+    }
+  }
+  if (L >= 10) { // halo
+    const y = hy - 7 + Math.sin(t * 2.2 + hash(r.id)) * 0.8;
+    RR(g, cx - 6, y, 12, 3, 1.5, GOLD); g.clearRect(cx - 4, y + 1, 8, 1); R(g, cx - 5, y, 3, 1, GOLD_HI);
+  }
+}
+function drawGearSide(g, r, t, layer, fx, by, hx, hy, dir) {
+  const L = lvOf(r); if (L < 2) return;
+  const X = (off, w) => (dir === 1 ? fx + off : fx - off - w);
+  if (layer === 'back') {
+    if (L >= 6) { const wave = Math.sin(t * 5 + hash(r.id)) * (r.moving ? 1.5 : 0.5); RR(g, X(-9, 5), by - 15, 5, 14 + wave, 2, '#a82b3a'); R(g, X(-9, 1), by - 15, 1, 12, '#7d1f2b'); }
+    return;
+  }
+  if (L >= 7) { RR(g, X(-2, 4), by - 15, 4, 3, 1, GOLD); R(g, X(-1, 2), by - 15, 2, 1, GOLD_HI); }
+  else if (L >= 4) { R(g, X(1, 2), by - 12, 2, 2, GOLD); }
+  if (L >= 5) R(g, fx - 5, by - 7, 10, 1, GOLD);
+  drawGearHead(g, r, t, L, hx + 8, hy);
+}
+
 function drawRobotShadow(g, r, t) {
   const sit = r.sitting, V = r.variant;
+  drawLevelGround(g, r, t);
   if (sit) return;
   const lift = V.loco === 'hover' ? 3 + Math.sin(t * 3 + hash(r.id)) : 0, gt = gait(r, t);
   const w = 7 - lift * 0.4 - gt.bob * 0.3;
@@ -580,6 +656,7 @@ function drawRobot(g, r, t) {
   if (act === 'dance') bob = Math.abs(Math.sin(t * 6)) * 2;
   else if (!r.moving) bob = Math.sin(t * 2.2 + hash(r.id)) * 0.35 + 0.35;      // idle breathing
   if (act === 'charge') bob = Math.sin(t * 3) * 0.5 + 0.5;
+  const lvHop = t - (r.lvUpT || -99); if (lvHop < 0.7) bob += Math.sin((lvHop / 0.7) * Math.PI) * (r.lvGrand ? 9 : 6); // level-up jump
   const lift = !sit && V.loco === 'hover' ? 3 + Math.sin(t * 3 + hash(r.id)) : 0;
   const by = fy - bob - lift + (sit ? 5 : 0);           // body anchor (bottom of the torso)
   const exprK = robotExpression(r, t);
@@ -594,7 +671,7 @@ function drawRobot(g, r, t) {
   else if (act === 'pingpong' || act === 'pool') pose = 'hold';
   else if (r.speech && r.speech.until > t && r.speech.kind !== 'self' && Math.floor(t * 2.5) % 3 === 0) pose = 'gesture';
   const item = r.state === 'act' ? r.item : (r.carry && !working ? r.carry : null);
-  const tipC = working && r.status === 'working' ? (Math.floor(t * 6) % 2 ? '#7dff9a' : P.accentHi) : (r.status === 'waiting' && working ? (Math.floor(t * 4) % 2 ? '#ffb347' : '#ff6b3d') : P.accent);
+  const tipC = working && r.status === 'working' ? (Math.floor(t * 6) % 2 ? '#7dff9a' : P.accentHi) : (r.status === 'waiting' && working ? (Math.floor(t * 4) % 2 ? '#ffb347' : '#ff6b3d') : (lvOf(r) >= 10 ? hslHex((t * 90) % 360, 90, 65) : P.accent));
   const antSway = r.moving ? Math.sin(r.walkT * Math.PI * 4 - 0.8) * 1.2 : Math.sin(t * 1.7 + hash(r.id)) * 0.4;
 
   // ---------- legs / locomotion ----------
@@ -634,6 +711,8 @@ function drawRobot(g, r, t) {
 
   if (face === 'down' || face === 'up') {
     const front = face === 'down';
+    const hy0 = by - 30 + (r.moving ? Math.max(0, gt.bob - 0.6) * 0.4 : 0);
+    drawGearFB(g, r, t, 'back', fx, by, fx - 9, hy0, front);
     legs(false, 0);
     if (!front) { arm(true); arm(false); }
     // torso
@@ -669,6 +748,7 @@ function drawRobot(g, r, t) {
     else if (V.antenna === 'single') { const ax = fx + antSway; R(g, ax, hy - 4, 1, 4, jt); g.globalAlpha *= 0.35; RR(g, ax - 2, hy - 8, 5, 5, 2, tipC); g.globalAlpha /= 0.35; RR(g, ax - 1, hy - 7, 3, 3, 1, tipC); R(g, ax - 1, hy - 7, 1, 1, '#ffffff'); }
     else if (V.antenna === 'dual') { for (const m of [-1, 1]) { const bx = fx + m * 5 + antSway * 0.6; R(g, bx - (m < 0 ? 1 : 0), hy - 3, 1, 3, jt); R(g, bx - 1 + (m < 0 ? -1 : 0), hy - 5, 2, 2, tipC); } }
     else { RR(g, hx - 3, hy + 4, 3, 7, 1, P.accent); RR(g, hx + 18, hy + 4, 3, 7, 1, P.accent); R(g, hx - 2, hy + 6, 1, 2, tipC); R(g, hx + 19, hy + 6, 1, 2, tipC); }
+    drawGearFB(g, r, t, 'front', fx, by, hx, hy, front);
     if (item && front) drawItem(g, item, fx, by, t, r, 1, false);
     if (item === 'cue' && !front) R(g, fx + 8, by - 26, 1, 22, '#d8b47a');
   } else {
@@ -676,6 +756,7 @@ function drawRobot(g, r, t) {
     const dir = face === 'right' ? 1 : -1; const X = (off, w) => (dir === 1 ? fx + off : fx - off - w);
     legs(true, dir);
     const lean = (gt.lean || 0) * dir;
+    drawGearSide(g, r, t, 'back', fx + lean * 0.5, by, 0, 0, dir);
     RR(g, X(-7, 3), by - 13, 3, 7, 1, jt); // back pack
     RR(g, fx - 5 + lean * 0.5, by - 14, 10, 11, 3, sh); R(g, fx - 5 + lean * 0.5, by - 6, 10, 3, lo); R(g, X(-3, 4), by - 14, 4, 1, hi); R(g, fx - 5 + lean * 0.5, by - 7, 10, 1, P.accent);
     R(g, fx - 2 + lean, by - 16, 4, 2, jt);
@@ -690,6 +771,7 @@ function drawRobot(g, r, t) {
     else if (V.antenna === 'dish') { RR(g, X(-5, 3) + lean, hy + 4, 3, 7, 1, P.accent); R(g, X(-4, 1) + lean, hy + 6, 1, 2, tipC); }
     else if (V.antenna === 'dual') { const bx = X(-2, 1) + lean + antSway * 0.6; R(g, bx, hy - 3, 1, 3, jt); R(g, bx - 1, hy - 5, 2, 2, tipC); }
     else { const ax = X(-1, 1) + lean + antSway; R(g, ax, hy - 4, 1, 4, jt); RR(g, ax - 1, hy - 7, 3, 3, 1, tipC); R(g, ax - 1, hy - 7, 1, 1, '#ffffff'); }
+    drawGearSide(g, r, t, 'front', fx + lean * 0.5, by, hx, hy, dir);
     // arm
     let ax = r.moving ? gt.arm : 0, ay = 0;
     if (act === 'pingpong') { const sw = Math.sin(t * 7 + (dir > 0 ? 0 : 3)); ax = sw * 2.5; ay = -Math.abs(sw) * 1.5; }

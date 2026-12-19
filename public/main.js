@@ -89,14 +89,18 @@ function applySessions(list) {
   const upsert = (s) => {
     ids.add(s.id);
     const r = robots.get(s.id);
-    if (r) { const prev = r.sess.status; if (r.gone && !r.dead) r.gone = false; r.setSession(s, t); if (prev !== s.status) noteTransition(r, prev, s.status); }
+    if (r) {
+      const prev = r.sess.status, pl = lvOf(r), nl = (s.level && s.level.level) || 0;
+      if (r.gone && !r.dead) r.gone = false; r.setSession(s, t); if (prev !== s.status) noteTransition(r, prev, s.status);
+      if (pl && nl > pl) levelUp(r, nl, t); // only real XP gains, never on first sight
+    }
     else robots.set(s.id, new Robot(s, t));
   };
   for (const s of list) {
     upsert(s);
     for (const w of s.workers || []) {
       upsert({ id: `${s.id}:${w.key}`, isWorker: true, parentId: s.id, agentId: w.agentId, agentType: w.type, project: s.project, projectKey: s.projectKey, cwd: s.cwd, branch: s.branch,
-        title: w.description, status: w.status, tool: w.tool, detail: w.detail, toolCount: w.toolCount, async: w.async, lastActivity: s.lastActivity });
+        title: w.description, status: w.status, tool: w.tool, detail: w.detail, toolCount: w.toolCount, async: w.async, lastActivity: s.lastActivity, level: s.level });
     }
   }
   for (const r of robots.values()) if (!ids.has(r.id)) r.gone = true;
@@ -215,7 +219,7 @@ function startDemo() {
       }
       s.workers = s.workers.filter((w) => !(w._gone && now > w._gone));
     }
-    for (const s of sess) { if (s._hist.length > 120) s._hist.splice(0, s._hist.length - 120); s.recap = demoRecap(s); }
+    for (const s of sess) { if (s._hist.length > 120) s._hist.splice(0, s._hist.length - 120); s.recap = demoRecap(s); s.level = Levels.levelOf(Math.floor(s.toolCount * 4 + (s._xpBonus || 0))); }
     applySessions(sess.map((s) => ({ ...s, workers: s.workers.map((w) => ({ ...w })), events: s.events.slice() })));
   }, 1000);
 }
@@ -464,11 +468,13 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const ago = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)}m ago` : `${Math.floor(s / 3600)}h ago`; };
 const portraits = new Map();
+const lvChip = (r, worker) => { const v = r.sess.level; return v && !worker ? ` <span class="lv l${v.level}" title="${v.next ? `${v.xp} / ${v.next} XP to level ${v.level + 1} (active work, steps, files, workers)` : `${v.xp} XP · max level`}">Lv ${v.level}</span>` : ''; };
 function portrait(r) {
-  if (portraits.has(r.id)) return portraits.get(r.id);
+  const pk = r.id + ':' + lvOf(r);
+  if (portraits.has(pk)) return portraits.get(pk);
   const [c, g] = makeCanvas(26 * RES, 40 * RES); g.scale(RES, RES);
   drawRobot(g, { ...r, id: r.id, pal: r.pal, variant: r.variant, x: 13, y: 39, face: 'down', sitting: false, state: 'idle', moving: false, alpha: 1, status: 'idle', drones: [], carry: null, item: null, desk: null }, 0.5);
-  const url = withOutline(c).toDataURL(); portraits.set(r.id, url); return url;
+  const url = withOutline(c).toDataURL(); portraits.set(pk, url); return url;
 }
 function doingText(r) {
   if (r.gone || (r.leaving && r.mode === 'leave')) return 'Clocking out';
@@ -512,7 +518,7 @@ function renderPanel(force) {
     html += `<section class="proj win" style="--hue:${gr.hue}"><header><span class="dot"></span><span class="pname" title="${esc(gr.cwd)}">${esc(gr.name)}</span><span class="pcount">${working}/${gr.list.length} busy</span></header>`;
     const mains = gr.list.filter((r) => !r.isWorker).sort((a, b) => a.name.localeCompare(b.name));
     const orphans = gr.list.filter((r) => r.isWorker && !robots.has(r.parentId));
-    const row = (r, worker) => `<button class="bot ${worker ? 'worker' : ''} ${r.id === selectedId ? 'sel' : ''}" data-id="${esc(r.id)}"><img src="${portrait(r)}" alt=""><span class="bmain"><span class="bname">${worker ? '↳ ' : ''}${esc(r.name)} <span class="btitle">${worker ? esc(r.sess.title || r.sess.agentType || '') : esc(r.char.arch.title)}</span></span>${!worker && (r.sess.name || r.sess.title) ? `<span class="bsess">“${esc(r.sess.name || r.sess.title)}”</span>` : ''}<span class="bdoing">${esc(doingText(r))}</span></span><span class="chip ${r.gone ? 'idle' : r.status}">${r.gone ? 'bye' : r.status}</span></button>`;
+    const row = (r, worker) => `<button class="bot ${worker ? 'worker' : ''} ${r.id === selectedId ? 'sel' : ''}" data-id="${esc(r.id)}"><img src="${portrait(r)}" alt=""><span class="bmain"><span class="bname">${worker ? '↳ ' : ''}${esc(r.name)}${lvChip(r, worker)} <span class="btitle">${worker ? esc(r.sess.title || r.sess.agentType || '') : esc(r.char.arch.title)}</span></span>${!worker && (r.sess.name || r.sess.title) ? `<span class="bsess">“${esc(r.sess.name || r.sess.title)}”</span>` : ''}<span class="bdoing">${esc(doingText(r))}</span></span><span class="chip ${r.gone ? 'idle' : r.status}">${r.gone ? 'bye' : r.status}</span></button>`;
     for (const r of mains) { html += row(r, false); for (const w of gr.list.filter((x) => x.parentId === r.id)) html += row(w, true); }
     for (const w of orphans) html += row(w, true);
     html += `</section>`;

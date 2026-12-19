@@ -10,6 +10,7 @@ const os = require('os');
 const { execFile } = require('child_process');
 const crypto = require('crypto');
 const term = require('./terminal');
+const Levels = require('./public/levels.js');
 
 const PORT = Number(process.env.PORT || 4747);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -68,6 +69,8 @@ function newSession(file, dirName) {
     files: new Map(),    // path → { n, ts }
     todos: null,         // [{ text, status }]
     turnStartTs: 0,
+    xp: Levels.newXp(),  // level XP from the part of the transcript read live
+    xpPre: null,         // XP from the skipped start of a long transcript (filled in the background)
   };
 }
 
@@ -186,6 +189,7 @@ function applyRecord(s, r) {
   if (r.type === 'ai-title' && r.aiTitle) { s.title = r.aiTitle; return; }
   if (r.type === 'summary' && r.summary && !s.title) { s.title = r.summary; return; }
   if (r.isSidechain && !s.owner) { if (ts) s.lastEventTs = Math.max(s.lastEventTs, ts); return; }
+  if (!s.owner) Levels.addRecord(s.xp, r, r.type === 'user' && !r.isMeta && !!r.message && isRealPrompt(r.message.content));
 
   if (r.type === 'user' && r.message) {
     const c = r.message.content;
@@ -298,7 +302,7 @@ function readNew(s, size) {
   let text = s.partial + buf.toString('utf8');
   const lines = text.split('\n');
   s.partial = lines.pop() || '';
-  if (skipFirst) lines.shift();
+  if (skipFirst) { lines.shift(); xpPrefix(s, start); }
   for (const line of lines) {
     if (!line || line.length > 4_000_000) continue;
     const lead = /^\{"type":"([^"]+)"/.exec(line); // cheap skip for bookkeeping records
@@ -308,6 +312,28 @@ function readNew(s, size) {
     try { applyRecord(s, JSON.parse(line)); } catch { /* ignore malformed */ }
   }
   return true;
+}
+
+// a long transcript is only tail-read for the office; count level XP over the skipped start in the background
+function xpPrefix(s, end) {
+  if (s.owner || s.xpPre) return;
+  const acc = Levels.newXp(); s.xpPre = { acc, done: false };
+  const rl = require('readline').createInterface({ input: fs.createReadStream(s.file, { start: 0, end: end - 1 }), crlfDelay: Infinity });
+  rl.on('line', (line) => {
+    const lead = /^\{"type":"([^"]+)"/.exec(line); // bookkeeping records lead with their type; messages don't
+    if ((lead && lead[1] !== 'user' && lead[1] !== 'assistant') || line.length > 4_000_000) return;
+    if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"')) return;
+    try {
+      const r = JSON.parse(line); if (r.isSidechain) return;
+      Levels.addRecord(acc, r, r.type === 'user' && !r.isMeta && !!r.message && isRealPrompt(r.message.content));
+    } catch {}
+  });
+  rl.on('close', () => { s.xpPre.done = true; });
+  rl.on('error', () => { s.xpPre.done = true; });
+}
+function levelInfo(s) {
+  if (s.xpPre && !s.xpPre.done) return null; // not known yet: don't show a low level that then jumps
+  return Levels.levelOf(Levels.xpOf(s.xp, s.xpPre && s.xpPre.acc));
 }
 
 function scan() {
@@ -525,6 +551,7 @@ function snapshot() {
       events: s.events.filter((e) => now - e.ts < 30000),
       turns: s.turns,
       toolCount: s.toolCount,
+      level: levelInfo(s),
       live: liveDirs.has(s.dirName),
       lastActivity: Math.max(s.lastEventTs || 0, s.mtime || 0),
     });
