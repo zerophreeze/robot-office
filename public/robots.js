@@ -78,18 +78,30 @@ function nearestLaptop(anchor) {
   return best;
 }
 const teamOf = (r) => (r.isWorker ? r.parentId : r.id);
-function assignDesk(robot) {
-  const key = teamOf(robot); // one pod per Claude session: the session's robot + its workers
-  if (robot.desk && robot.desk.occupant === robot) return robot.desk;
+// a free desk in a pod for this robot's team (claims an empty pod if needed), or null
+function podDeskFor(robot, parent) {
+  const key = teamOf(robot);
   let desk = null;
-  const all = typeof robots !== 'undefined' ? [...robots.values()] : [];
-  const parent = robot.parentId ? all.find((r) => r.id === robot.parentId) : null;
   // 1. workers try to sit next to their manager first
   if (parent && parent.desk && parent.desk.pod) desk = parent.desk.pod.desks.find((d) => !d.occupant) || null;
   // 2. the session's own pod
   if (!desk) for (const pod of pods) if (pod.project === key) { desk = pod.desks.find((d) => !d.occupant); if (desk) break; }
   // 3. claim an empty pod (TEST preview robots never do)
   if (!desk && !robot.sess.isTest) { const pod = pods.find((p) => !p.desks.some((d) => d.occupant)); if (pod) { pod.project = key; pod.label = robot.sess.project; pod.hue = robot.hue; desk = pod.desks[0]; } }
+  return desk;
+}
+function assignDesk(robot) {
+  const key = teamOf(robot); // one pod per Claude session: the session's robot + its workers
+  const all = typeof robots !== 'undefined' ? [...robots.values()] : [];
+  const parent = robot.parentId ? all.find((r) => r.id === robot.parentId) : null;
+  if (robot.desk && robot.desk.occupant === robot) {
+    if (!robot.desk.laptop) return robot.desk;
+    // on a laptop: trade up to a real desk as soon as a pod has room (e.g. the annex just opened)
+    const better = podDeskFor(robot, parent);
+    if (!better) return robot.desk;
+    releaseDesk(robot); better.occupant = robot; robot.desk = better; return better;
+  }
+  let desk = podDeskFor(robot, parent);
   // 4. no pod free: grab a portable laptop, near the team if they're already somewhere
   if (!desk) {
     const mate = (parent && parent.desk) || all.find((r) => r !== robot && teamOf(r) === key && r.desk)?.desk;
@@ -99,6 +111,18 @@ function assignDesk(robot) {
   if (!desk) desk = desks.find((d) => !d.occupant) || null; // last resort
   if (desk) { desk.occupant = robot; if (desk.spot) desk.spot.occupant = robot; }
   robot.desk = desk; return desk;
+}
+// new desks appeared: robots working from laptops pack up and move to a proper desk
+function relocateFromLaptops(t) {
+  for (const r of robots.values()) {
+    if (!r.desk || !r.desk.laptop || r.desk.occupant !== r || !r.wantDesk || r.leaveNow) continue;
+    if (r.mode !== 'desk' || !(r.state === 'walk' || r.state === 'work')) continue; // mid-slide or spawning: picks it up next time
+    const seated = r.state === 'work', old = r.desk;
+    if (!assignDesk(r) || r.desk.laptop) continue; // nothing better after all
+    if (Math.random() < 0.7) r.say(pick(['Ooh, a real desk!', 'Moving to the annex!', 'New desk, who dis?', 'Finally, a proper chair.']), t, { kind: 'self' });
+    const d = r.desk, go = () => r.walkTo(d.ax, d.ay, () => r.slideTo(d.seatX, d.seatY, () => r.sitAtDesk(now())), true);
+    if (seated) { r.sitting = false; r.activity = null; r.slideTo(old.ax * TS + 8, old.ay * TS + 12, go); } else go();
+  }
 }
 function releaseDesk(robot) {
   const d = robot.desk; if (!d) return;

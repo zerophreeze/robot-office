@@ -262,6 +262,7 @@ function growOffice(t) {
   const want = Math.max(ANNEX_FORCE, podsNeeded() > pods.length ? wingStage + 1 : wingStage);
   if (want <= wingStage || !openWing(wingStage + 1)) return;
   const r = ROOMS.annex; ROOM_LABELS.annex = [(r.x0 + r.x1 + 1) / 2, 24.65];
+  relocateFromLaptops(t);
   const cx = ((wingStage === 1 ? r.x0 : WING[2].x0) + r.x1 + 1) / 2 * TS, cy = 13 * TS;
   emit({ kind: 'glyph', ch: wingStage === 1 ? 'THE OFFICE IS GROWING!' : 'ANNEX EXPANDED!', x: cx, y: cy - 20, vy: -6, life: 3.5, color: '#ffd84a' });
   emit({ kind: 'glyph', ch: '+4 pods', x: cx, y: cy, vy: -6, life: 3.5, color: '#ffffff' });

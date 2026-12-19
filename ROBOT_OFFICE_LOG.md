@@ -20,7 +20,7 @@
 10. ~~DONE run 13~~ [clarity] Hover a robot on the map to see a one-line tooltip: name, session, what it's doing now.
 11. ~~DONE run 12~~ [bug, invisible] `live` in `/api/state` is true for any session sharing a folder with a running claude; make it per-session.
 12. ~~checked run 7: not a bug~~ A robot's name looked different between the panel and the map script in one run 4 screenshot (Atom-88 vs Atom-62); check names are stable per session across reloads.
-14. [bug] Robots that grabbed a laptop seat before the annex opened stay on laptops while annex pods sit empty (seen in demo, run 14); move them to a free pod.
+14. ~~DONE run 15~~ [bug] Robots that grabbed a laptop seat before the annex opened stay on laptops while annex pods sit empty (seen in demo, run 14); move them to a free pod.
 13. [office life] Sub-agent workers are so quick (a 5 s worker) that they vanish before reaching a seat; let a finished worker walk over and hand its report to its lead before leaving.
 
 ## Runs
@@ -117,3 +117,9 @@
 - **Found:** a bug from run 11: robots that took a laptop seat before the annex opened keep working there while annex pods sit empty. Added as idea #14.
 - **Kept.**
 - **Next 3:** #14 laptop robots move into free annex pods (bug), #1 going home (office life), #13 worker hand-off walk (office life).
+
+### Run 15 — bug: robots stayed on laptops while annex pods sat empty (idea #14)
+- **Changed:** `robots.js` + `main.js`. `assignDesk` now trades a laptop seat for a real pod desk whenever one is free (own team's pod first, then an empty pod). When the annex opens, robots working from laptops pack up: those still walking to their laptop re-route at once, and those already typing stand up ("Ooh, a real desk!"), walk over and carry on. The laptop is freed for others. Robots only move for a real desk, and the work shown doesn't change.
+- **Checked:** `npm test` 7/7. Demo (9 sessions): after the annex opened no working robot was left on a laptop and 4 annex pods were in use. Seated a working robot (Juno-26) at a Game Room laptop by hand and triggered the move: it said "Ooh, a real desk!", walked to its team's pod and sat down 5 s later; the laptop seat was freed right away. No errors.
+- **Kept.**
+- **Next 3:** #1 going home (office life), #13 worker hand-off walk (office life), #8 labels cropped by the camera fit (polish).
