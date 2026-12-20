@@ -49,12 +49,38 @@ function payTurn(r) {
   saveWallet(w); renderCoins(true);
   emit({ kind: 'glyph', ch: `+${amt} 🪙`, x: r.x + 4, y: r.y - 50, vy: -12, life: 2.2, color: '#ffd84a', size: 1.1 });
 }
+const POSTER_PRICE = 30;
+function syncDecor() { const d = loadWallet().decor || []; boughtDecor.length = 0; boughtDecor.push(...d); }
+function renderShop() {
+  const box = document.getElementById('shop'); if (!box || box.hidden) return;
+  const w = loadWallet(), have = (w.decor || []).length, left = DECOR_SLOTS.length - have;
+  box.innerHTML = `<div class="shop-h">Office shop${DEMO ? ' <small>(demo: not saved)</small>' : ''}</div>
+    <div class="shop-row"><span>🖼️ Wall poster <small>${have}/${DECOR_SLOTS.length} hung</small></span>
+    <button id="buy-poster" ${left && w.coins >= POSTER_PRICE ? '' : 'disabled'}>${left ? `Buy · ${POSTER_PRICE} 🪙` : 'Walls full'}</button></div>
+    <div class="shop-note">${left && w.coins < POSTER_PRICE ? `Earn ${POSTER_PRICE - w.coins} more 🪙 by finishing real work.` : 'Coins come from turns your sessions finish.'}</div>`;
+}
+function buyPoster() {
+  const w = loadWallet(); w.decor = w.decor || [];
+  if (w.coins < POSTER_PRICE || w.decor.length >= DECOR_SLOTS.length) return;
+  w.coins -= POSTER_PRICE; w.decor.push(w.decor.length % posters.length); saveWallet(w);
+  syncDecor(); renderCoins(true); renderShop();
+  const [x, y] = DECOR_SLOTS[w.decor.length - 1];
+  for (let i = 0; i < 12; i++) { const a = Math.random() * Math.PI * 2; emit({ kind: 'px', x: x + 7, y: y + 9, vx: Math.cos(a) * 28, vy: Math.sin(a) * 28 - 15, grav: 50, life: 0.8, color: pick(['#ffd84a', '#fff3b0', '#ffffff']) }); }
+  const [sx, sy] = [x + 7, y + 9]; camTarget(Math.max(cam.tz, 2), sx, sy, cam.w / 2, cam.h / 2); // show where it went
+}
 function renderCoins(bump) {
   const el = document.getElementById('stat-coins'); if (!el) return;
-  el.textContent = loadWallet().coins;
+  el.textContent = loadWallet().coins; renderShop();
   if (bump) { const p = el.parentElement; p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
 }
-document.addEventListener('DOMContentLoaded', () => renderCoins(false));
+document.addEventListener('DOMContentLoaded', () => {
+  syncDecor(); renderCoins(false);
+  const stat = document.querySelector('.stat.coins'), box = document.getElementById('shop');
+  stat.addEventListener('click', (e) => { e.stopPropagation(); box.hidden = !box.hidden; renderShop(); });
+  box.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.id === 'buy-poster') buyPoster(); });
+  document.addEventListener('click', () => { box.hidden = true; });
+  window.addEventListener('storage', (e) => { if (e.key === COIN_KEY) { syncDecor(); renderCoins(false); } }); // other tab bought or earned
+});
 
 // status transitions → notifications, "done" timestamps
 function noteTransition(r, prev, next) {

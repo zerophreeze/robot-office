@@ -515,6 +515,11 @@ const kanban = sprite(80, 24, (g) => {
 const poster = (bg, fg) => sprite(14, 18, (g) => { R(g, 0, 0, 14, 18, '#3a2e2a'); R(g, 1, 1, 12, 16, bg); RR(g, 3, 4, 8, 8, 3, fg); R(g, 4, 13, 6, 1, shade(bg, -0.3)); R(g, 3, 15, 8, 1, shade(bg, -0.3)); });
 const posters = [poster('#ffd86b', '#ff7b54'), poster('#9be3d4', '#3d8f47'), poster('#c9b6ff', '#6a4cd6')];
 wallDecor.push({ draw: (g) => { blit(g, posters[2], 22 * TS + 1, 18); } });
+// posters bought with coins (see the shop in hud.js): fixed wall slots, filled in order
+const DECOR_SLOTS = [[31 * TS + 4, 152], [33 * TS + 2, 152], [23 * TS + 4, 283], [25 * TS, 283], [15 * TS + 4, 234], [10 * TS + 1, 234]];
+posters.push(poster('#ff9fb8', '#ffffff'), poster('#8fd3ff', '#ffd84a'));
+const boughtDecor = []; // poster style index per filled slot
+wallDecor.push({ draw: (g) => { boughtDecor.forEach((k, i) => { const sl = DECOR_SLOTS[i]; if (sl) blit(g, posters[k % posters.length], sl[0], sl[1]); }); } });
 // TV in game room
 const tv = { on: false };
 const tvBody = sprite(68, 36, (g) => { g.fillStyle = '#16181f'; g.fillRect(0, 0, 68, 36); g.clearRect(2, 2, 64, 30); R(g, 0, 0, 68, 1, '#353a48'); R(g, 0, 32, 68, 4, '#0e1016'); R(g, 30, 33, 8, 1, '#3a3f4e'); });

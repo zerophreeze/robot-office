@@ -14,7 +14,7 @@
 4. ~~DONE run 14~~ [clarity] Top-bar counters (working / need you / on break) are clickable and jump to those robots.
 5. ~~covered by run 5 (emotions)~~ [office life] Real reaction: when a Bash step fails, the robot shows a short frustrated puff; when it then succeeds, a small cheer.
 6. ~~DONE run 26~~ [tycoon] Coins: each finished real turn earns coins, shown in the top bar, kept in localStorage.
-7. [tycoon] Spend coins on one decor item (plants / posters) placed in the office.
+7. ~~DONE run 28~~ [tycoon] Spend coins on one decor item (plants / posters) placed in the office.
 8. [polish] Cover-fit camera crops the bottom row of room labels; nudge the view so labels stay visible.
 9. ~~DONE run 17~~ [office life] After a turn finishes, the robot stands up, stretches, and wanders to the pantry for coffee.
 10. ~~DONE run 13~~ [clarity] Hover a robot on the map to see a one-line tooltip: name, session, what it's doing now.
@@ -223,3 +223,10 @@ _Added run 27:_
 - **Checked:** new test fails on the old code (turn start 30 min back) and passes on the new; `npm test` 8/8. Restarted my server (task bsrkg5hgt, old one stopped). Live `/api/state`: this session's turn starts at 10:58, when this run began; pod signs read "busy 4m" / "idle 4m" (the other session really was used at 10:53–10:57, confirmed in its transcript). Screenshot fine, no errors.
 - **Kept.**
 - **Next 3:** #7 spend coins on decor (tycoon), #16 black bands at Fit (polish), #8 labels cropped (polish). Then play the app for new ideas.
+
+### Run 28 — tycoon: spend coins on wall posters (idea #7)
+- **Changed:** `world.js`, `hud.js`, `index.html`. Clicking the gold coin counter opens a small "Office shop". One item for now: a wall poster for 30 🪙 (about 2–3 finished turns), which hangs in the next of 6 fixed wall slots I picked by eye so they never cover anything: billiard wall ×2, charging bay ×2, meeting room, library lounge. Posters only, because plants make their tile solid and could block a walkway. Five poster designs, two of them new. On purchase: coins drop, sparkles at the poster, and the camera glides over to show it. Bought posters are saved with the coins (`ro-coins.decor`, same key, nothing else touched) and stay in sync across tabs. Demo purchases are pretend and not saved, as the shop says. The button greys out when you can't afford it ("Earn N more 🪙…") or the walls are full.
+- **Checked:** `npm test` 8/8. Previewed all 6 slots filled at 2× density: none overlap furniture or other wall decor. Demo: wallet 75 → bought 2 → 15 coins, posters 0 & 1 on the billiard wall, camera panned there, button disabled with the right note, nothing saved. Live: shop opens ("0/6 hung · Earn 30 more"); I bought nothing with your coins. No errors.
+- **Kept.**
+- **Ideas left:** #8 labels cropped, #16 black bands at Fit (both polish). Fewer than 3 → next run plays the app and adds 5 ideas.
+- **Next 3:** new ideas from playing (bug/clarity first, since this run was tycoon), #16, #8.
