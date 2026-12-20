@@ -40,6 +40,13 @@ _Added run 21 after a 60 s demo play-through (60 fps, no stuck/frozen robots, no
 _Added run 27:_
 25. ~~DONE run 27~~ [bug] A turn started by a slash command (/loop, skills) was never counted as a new turn, so the pod sign showed "busy 21h" and coins could pay such turns only once.
 
+_Added run 29 after playing the demo:_
+26. ~~DONE run 29~~ [clarity] Speech bubbles of neighbours talking at once overlap (a lead's "@Worker task" and the worker's reply land on top of each other): 14% of samples.
+27. [tycoon] Each session's card shows the coins its finished turns have earned ("earned 45 🪙"), so you see which work pays.
+28. [office life] First turn after a long idle stretch (the robot was dozing): it yawns/stretches and grabs a coffee on the way to its desk.
+29. [clarity] Hovering a pod sign shows the full session name and project (signs are often cut off: "Pixel-agents-style robot offi…").
+30. [tycoon] Second shop item: a desk plant on a robot's own desk (doesn't block walkways), bought per pod.
+
 ## Runs
 
 ### Run 1 — bug: robots stayed in the office after their session ended
@@ -230,3 +237,10 @@ _Added run 27:_
 - **Kept.**
 - **Ideas left:** #8 labels cropped, #16 black bands at Fit (both polish). Fewer than 3 → next run plays the app and adds 5 ideas.
 - **Next 3:** new ideas from playing (bug/clarity first, since this run was tycoon), #16, #8.
+
+### Run 29 — clarity: speech bubbles no longer cover each other (new idea #26)
+- **Played the app first:** demo measurement (bubble rectangles sampled every 0.25 s for 45 s): two or more bubbles overlapped in 26 of 180 samples (14%), mostly a lead and its worker at neighbouring desks. Added 5 new ideas (#26–#30).
+- **Changed:** `main.js`. Same approach as run 21's status tags: bubble boxes are laid out first, placed bottom-up in a stable order, and a bubble that would cover one already placed moves just above it (up to 5 steps). A moved bubble gets a thin line in its border colour back down to the speaker. Typewriter text, pop-in and colours are unchanged.
+- **Checked:** `npm test` 8/8. Same 45 s measurement, but on the boxes the game actually draws: 0 of 174 samples overlapping (up to 6 bubbles on screen at once), 60 fps, no errors. Screenshot: "@Volt-96 Profile the slow endpoint" stacked cleanly above "Done - wrote it up, too." Note: the Mac was very slow this run (macOS duetexpertd and storage-management services busy for over a day, load ~5), so headless Chrome took minutes to start; nothing to do with Robot Office.
+- **Kept.**
+- **Next 3:** #29 full name on pod-sign hover (clarity), #28 waking up after a long idle (office life), #27 coins per session (tycoon).

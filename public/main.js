@@ -504,6 +504,24 @@ function drawOverlayInner(t) {
   const SPEECH_STYLE = { chat: ['#fffdf6', '#2a2030', '#c9c2e8'], self: ['#fffdf6', '#2a2030', '#c9c2e8'], move: ['#fffdf6', '#2a2030', '#c9c2e8'], delegate: ['#f3ebff', '#2a1a4a', '#b993f9'], report: ['#eafff1', '#0f3320', '#5fd98f'], message: ['#e8f7ff', '#0e2a3d', '#6ec8ff'], ask: ['#fff3df', '#3a2200', '#ffb347'], say: ['#ffffff', '#1a1e2e', '#9aa2ff'], busy: ['#ffe8e8', '#4a1010', '#ff8a8a'] };
   const sfz = Math.round(Math.max(12, Math.min(16, 6.4 * s))); c.font = `500 ${sfz}px ${PIX}`;
   const speakers = [...robots.values()].filter((r) => r.speech && r.alpha > 0.5).sort((a, b) => a.y - b.y);
+  // neighbours talking at once (a lead and its worker sit side by side) must not cover each other: lay out first, bottom-up, nudging a bubble above any it would hit
+  const blay = new Map();
+  for (const r of speakers) {
+    const sp = r.speech, hasStatus = (r.state === 'work' && (r.status === 'working' || r.status === 'waiting')) || r.bubble;
+    const [sx, sy0] = toScreen(r.x, r.y - (r.sitting ? 36 : 42)); const sy = sy0 - (hasStatus ? bf * 1.25 + u * 6 : 0) - u * 4;
+    const lines = wrapText(c, (sp.kind === 'say' ? '💬 ' : sp.kind === 'delegate' ? '📋 ' : '') + sp.text, 210, 3), lh = Math.round(sfz * 1.2);
+    const w = Math.max(...lines.map((l) => c.measureText(l).width)) + 14, h = lines.length * lh + 8;
+    blay.set(r, { sx, sy, w, h, bx: Math.max(w / 2 + 10, Math.min(cam.w - w / 2 - 10, sx)), by: Math.max(h + 12, sy) });
+  }
+  const bdone = [];
+  for (const r of [...speakers].sort((a, b) => blay.get(b).by - blay.get(a).by || (a.id < b.id ? -1 : 1))) {
+    const g = blay.get(r);
+    for (let k = 0; k < 5; k++) {
+      const hit = bdone.find((p) => g.bx - g.w / 2 < p.bx + p.w / 2 + 3 && p.bx - p.w / 2 < g.bx + g.w / 2 + 3 && g.by - g.h < p.by + 3 && p.by - p.h < g.by + 3);
+      if (!hit) break; g.by = Math.max(g.h + 12, hit.by - hit.h - u * 3 - 4);
+    }
+    bdone.push(g);
+  }
   for (const r of speakers) {
     const sp = r.speech; const [bg, fg, bd] = SPEECH_STYLE[sp.kind] || SPEECH_STYLE.chat;
     const hasStatus = (r.state === 'work' && (r.status === 'working' || r.status === 'waiting')) || r.bubble;
@@ -515,7 +533,8 @@ function drawOverlayInner(t) {
     let left = typed; const shown = lines.map((l) => { const part = l.slice(0, Math.max(0, left)); left -= l.length + 1; return part; });
     const w = Math.max(...lines.map((l) => c.measureText(l).width)) + 14, h = lines.length * lh + 8;
     const pop = Math.min(1, (t - sp.start) / 0.18), fade = Math.min(1, (sp.until - t) / 0.35); const k = 0.6 + 0.4 * (1 - Math.pow(1 - pop, 3)) + Math.sin(pop * Math.PI) * 0.06;
-    const bx = Math.max(w / 2 + 10, Math.min(cam.w - w / 2 - 10, sx)), by = Math.max(h + 12, sy); const tx = Math.max(-w / 2 + 12, Math.min(w / 2 - 12, sx - bx));
+    const L = blay.get(r), bx = L.bx, by = L.by; const tx = Math.max(-w / 2 + 12, Math.min(w / 2 - 12, sx - bx));
+    if (by < sy - 2) { c.globalAlpha = fade * 0.8; c.fillStyle = bd; c.fillRect(Math.round(bx + tx) - 1, by + u * 3, 2, Math.max(0, sy - by - u * 3)); c.globalAlpha = 1; } // nudged up: thin line back to the speaker
     c.save(); c.globalAlpha = fade; c.translate(bx, by); c.scale(k, k);
     pixBox(c, -w / 2, -h, w, h, { u, bg, border: bd });
     pixTail(c, tx, u, u, bg, bd);
