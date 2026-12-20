@@ -33,7 +33,7 @@ _Added run 18 after playing the app:_
 _Added run 21 after a 60 s demo play-through (60 fps, no stuck/frozen robots, no spot conflicts):_
 20. ~~DONE run 21~~ [clarity] Status tags of neighbouring robots overlap (two "Bash · npm test" tags on top of each other, "Edit · App.tsx" over "replying…").
 21. [office life] Teammates react to each other's real results: when a worker's step finally works (eureka), its lead glances over and cheers.
-22. [clarity] Double-click a robot to follow it with the camera as it walks (Esc or a drag stops following).
+22. ~~DONE run 24~~ [clarity] Double-click a robot to follow it with the camera as it walks (Esc or a drag stops following).
 23. ~~DONE run 22~~ [clarity] A robot that has waited for you for more than ~2 min gets a stronger nudge (its top-bar icon pulses faster, tag turns red).
 24. ~~DONE run 23~~ [office life] Sessions idle for hours ("idle 20h") keep their robot roaming like it's mid-day; after a long idle stretch the robot settles on a sofa or charging dock and dozes until the session wakes up.
 
@@ -193,3 +193,9 @@ _Added run 21 after a 60 s demo play-through (60 fps, no stuck/frozen robots, no
 - **Kept.**
 - **Ideas left:** #6 coins, #7 spend coins (tycoon), #8 labels cropped, #16 black bands at Fit (polish), #21 teammates cheer a eureka (office life), #22 follow a robot (clarity).
 - **Next 3:** #22 follow a robot with the camera (clarity), #16 black bands at Fit (polish), #21 teammates cheer (office life).
+
+### Run 24 — clarity: double-click a robot to follow it (idea #22)
+- **Changed:** `main.js`. Double-clicking a robot selects it, zooms in and keeps it centred every frame as it walks. A small "🎥 Following <name> · Esc to stop" chip shows at the top. Dragging the map, pressing F (fit) or Esc stops following (the first Esc only stops following; a second one deselects as before). Mouse-wheel zoom still works while following. Following ends by itself when the robot leaves. Double-clicking empty floor still resets the view.
+- **Checked:** `npm test` 7/7. Demo: double-clicked a walking robot (Beep-40) via a real dblclick event → following on; distance from screen centre sampled every 0.5 s: 53 → 25 → 24 → 28 px while walking, then it sat at a top-row desk where the camera stops at the wall (174 px, expected). Esc stopped following. Screenshot shows the chip and the robot in view, no errors.
+- **Kept.**
+- **Next 3:** #21 teammates cheer a eureka (office life), #16 black bands at Fit (polish), #6 coins (tycoon).

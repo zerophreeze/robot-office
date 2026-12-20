@@ -49,7 +49,7 @@ const clampBox = (x, size, max, pad = 4) => Math.max(pad, Math.min(max - size - 
 const toWorld = (x, y) => [(x - cam.ox) / cam.s, (y - cam.oy) / cam.s];
 window.addEventListener('resize', resize); resize();
 
-let drag = null, mouseWorld = null;
+let drag = null, mouseWorld = null, followId = null;
 const markers = []; // click feedback: {x, y, ok, until}
 view.addEventListener('mousedown', (e) => { drag = { x: e.clientX, y: e.clientY, px: cam.px, py: cam.py, moved: false }; });
 window.addEventListener('mouseup', (e) => {
@@ -71,7 +71,7 @@ function handleClick(e) {
   renderPanel(true);
 }
 view.addEventListener('mousemove', (e) => {
-  if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; if (drag.moved) { cam.px = cam.tpx = drag.px + dx; cam.py = cam.tpy = drag.py + dy; cam.zoom = cam.tz; } }
+  if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; if (drag.moved) { followId = null; cam.px = cam.tpx = drag.px + dx; cam.py = cam.tpy = drag.py + dy; cam.zoom = cam.tz; } }
   const rect = view.getBoundingClientRect(); mouseWorld = toWorld(e.clientX - rect.left, e.clientY - rect.top);
   const r = robotAt(e); hoverId = r ? r.id : null;
   const sel = robots.get(selectedId);
@@ -85,7 +85,7 @@ view.addEventListener('wheel', (e) => {
   const wx = (mx - ox) / st, wy = (my - oy) / st; const nz = Math.max(0.6, Math.min(5, cam.tz * Math.exp(-e.deltaY * 0.0018)));
   camTarget(nz, wx, wy, mx, my);
 }, { passive: false });
-view.addEventListener('dblclick', (e) => { if (!robotAt(e) && !selectedId) camReset(); });
+view.addEventListener('dblclick', (e) => { const r = robotAt(e); if (r) { followId = r.id; focusRobot(r.id); return; } if (!selectedId) camReset(); });
 function robotAt(e) {
   const rect = view.getBoundingClientRect(); const [wx, wy] = toWorld(e.clientX - rect.left, e.clientY - rect.top);
   let best = null, bd = 1e9;
@@ -305,6 +305,8 @@ function frame() {
 
   // --- screen ---
   growOffice(t); if (camVW !== VW) { camVW += (VW - camVW) * (1 - Math.exp(-dt * 2.5)); if (Math.abs(VW - camVW) < 0.5) camVW = VW; }
+  const fr = followId && robots.get(followId); // double-clicked robot: keep it centred as it walks
+  if (fr && !fr.gone) camTarget(cam.tz, fr.x, fr.y - 16, cam.w / 2, cam.h / 2); else followId = null;
   easeCam(dt); updateCam();
   ctx.setTransform(cam.dpr, 0, 0, cam.dpr, 0, 0);
   ctx.fillStyle = '#0b0e1a'; ctx.fillRect(0, 0, cam.w, cam.h);
@@ -440,6 +442,13 @@ function drawOverlayInner(t) {
     placed.push(g);
     pixBox(c, g.bx, g.by, g.w, g.h, g.waiting ? { u, bg: '#ffb347', border: '#fff1d0' } : { u, grad: ['#33449a', '#18225a'], border: '#dfe6ff' });
     c.fillStyle = g.waiting ? '#3a2200' : g.color; c.fillText(g.tx, g.bx + g.w / 2, g.by + g.h / 2 + 1);
+  }
+  // ---- following chip (double-click a robot; drag, F or Esc stops) ----
+  const fol = followId && robots.get(followId);
+  if (fol) {
+    c.font = `600 13px ${PIX}`; const tip = `🎥 Following ${fol.name} · Esc to stop`, tw = c.measureText(tip).width + 18;
+    pixBox(c, cam.w / 2 - tw / 2, 10, tw, 22, { u: 2, grad: ['#33449a', '#18225a'], border: '#7ff3ff' });
+    c.fillStyle = '#fff'; c.fillText(tip, cam.w / 2, 22);
   }
   // ---- click-to-move feedback: hovered target tile + markers + pending destinations ----
   const sel = robots.get(selectedId);
@@ -705,7 +714,7 @@ setInterval(() => renderPanel(true), 1000);
 $('demo-btn')?.addEventListener('click', () => { location.search = '?demo=1'; });
 $('fit-btn').addEventListener('click', camReset);
 $('toggle-panel').addEventListener('click', () => { document.body.classList.toggle('panel-hidden'); setTimeout(resize, 0); });
-window.addEventListener('keydown', (e) => { if (e.key === 'f') camReset(); if (e.key === 'Escape') { selectedId = null; renderPanel(true); } });
+window.addEventListener('keydown', (e) => { if (e.key === 'f') { followId = null; camReset(); } if (e.key === 'Escape') { if (followId) { followId = null; return; } selectedId = null; renderPanel(true); } });
 
 connect();
 renderTop();
