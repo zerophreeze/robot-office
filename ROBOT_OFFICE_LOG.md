@@ -13,7 +13,7 @@
 3. ~~DONE run 3~~ [clarity] Pod sign shows how long the session has been working / idle.
 4. ~~DONE run 14~~ [clarity] Top-bar counters (working / need you / on break) are clickable and jump to those robots.
 5. ~~covered by run 5 (emotions)~~ [office life] Real reaction: when a Bash step fails, the robot shows a short frustrated puff; when it then succeeds, a small cheer.
-6. [tycoon] Coins: each finished real turn earns coins, shown in the top bar, kept in localStorage.
+6. ~~DONE run 26~~ [tycoon] Coins: each finished real turn earns coins, shown in the top bar, kept in localStorage.
 7. [tycoon] Spend coins on one decor item (plants / posters) placed in the office.
 8. [polish] Cover-fit camera crops the bottom row of room labels; nudge the view so labels stay visible.
 9. ~~DONE run 17~~ [office life] After a turn finishes, the robot stands up, stretches, and wanders to the pantry for coffee.
@@ -206,3 +206,9 @@ _Added run 21 after a 60 s demo play-through (60 fps, no stuck/frozen robots, no
 - **Kept.**
 - **Ideas left:** #6 coins, #7 spend coins (tycoon), #8 labels cropped, #16 black bands at Fit (polish). Fewer than 3 non-tycoon ideas → next run plays the app and adds 5 ideas.
 - **Next 3:** #16 black bands at Fit (polish), #6 coins (tycoon), new ideas from playing.
+
+### Run 26 — tycoon: coins for finished real turns (idea #6)
+- **Changed:** `hud.js`, `index.html`. When a session's robot finishes a turn (working/waiting → idle, the same moment it gets the ✓), the office earns 5 coins + 1 per real tool step in that turn (max +15, so 5–20). Picked by me, easy to tune. A gold "+13 🪙" floats up from the robot and a new gold counter in the top bar bumps. Saved in this browser under its own key `ro-coins`, so no existing data changes. Each turn pays once, even with two tabs open (remembered per session by turn start). Test-preview robots earn nothing, and demo coins are pretend and never saved. Limits: turns that finish while the page is closed aren't paid, and a turn already running when the page opened pays only the base 5.
+- **Checked:** `npm test` 7/7. Demo: two turns finished → "+5 🪙" (already running at load) and "+13 🪙" (8 steps); counter 18; `localStorage['ro-coins']` stayed empty. Top-bar crop shows the gold "18 🪙" counter. Live page loads with counter 0, 2 robots, no errors.
+- **Kept.**
+- **Next 3:** #7 spend coins on decor (tycoon), #16 black bands at Fit (polish), new ideas from playing (only 3 left).

@@ -32,12 +32,37 @@ const LONG_WAIT_MS = 120000; // waited this long for you → stronger nudge (fas
 const longWait = (r) => r.status === 'waiting' && r.waitSince && Date.now() - r.waitSince > LONG_WAIT_MS;
 const BADGE = { question: { glyph: '?', bg: '#ffb347', fg: '#3a2200', label: 'has a question' }, permission: { glyph: '!', bg: '#ff7a59', fg: '#2a0b00', label: 'needs your OK' }, done: { glyph: '✓', bg: '#7dff9a', fg: '#0b3018', label: 'finished — your turn' } };
 
+// ---------- coins: every real turn a session finishes pays the office (saved here; demo coins are pretend and not saved) ----------
+const COIN_KEY = 'ro-coins';
+const memWallet = { coins: 0, paid: {} };
+const loadWallet = () => { if (DEMO) return memWallet; try { const w = JSON.parse(localStorage.getItem(COIN_KEY) || 'null'); return w && typeof w.coins === 'number' ? w : { coins: 0, paid: {} }; } catch { return { coins: 0, paid: {} }; } };
+const saveWallet = (w) => { if (DEMO) return; try { localStorage.setItem(COIN_KEY, JSON.stringify(w)); } catch {} };
+function payTurn(r) {
+  if (r.sess.isTest) return; // level-preview robots do no real work
+  const w = loadWallet(); // re-read: another open tab may have paid this turn already
+  const key = String((r.sess.recap && r.sess.recap.turnStartTs) || r.sess.toolCount || 0);
+  if (w.paid[r.id] === key) return;
+  const steps = r.turnTool0 != null ? Math.max(0, (r.sess.toolCount || 0) - r.turnTool0) : 0;
+  const amt = 5 + Math.min(15, steps); // 5 for finishing, +1 per real tool step (max +15)
+  w.coins += amt; w.paid[r.id] = key;
+  const ids = Object.keys(w.paid); if (ids.length > 200) for (const id of ids.slice(0, ids.length - 200)) delete w.paid[id];
+  saveWallet(w); renderCoins(true);
+  emit({ kind: 'glyph', ch: `+${amt} 🪙`, x: r.x + 4, y: r.y - 50, vy: -12, life: 2.2, color: '#ffd84a', size: 1.1 });
+}
+function renderCoins(bump) {
+  const el = document.getElementById('stat-coins'); if (!el) return;
+  el.textContent = loadWallet().coins;
+  if (bump) { const p = el.parentElement; p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
+}
+document.addEventListener('DOMContentLoaded', () => renderCoins(false));
+
 // status transitions → notifications, "done" timestamps
 function noteTransition(r, prev, next) {
   if (r.isWorker) return;
+  if (next === 'working' && prev !== 'working' && prev !== 'waiting') r.turnTool0 = r.sess.toolCount || 0;
   if (next === 'waiting' && prev !== 'waiting') { r.waitSince = Date.now(); notify(r, 'question'); }
   if (next !== 'waiting') r.waitSince = 0;
-  if (next === 'idle' && (prev === 'working' || prev === 'waiting')) { r.doneAt = Date.now(); if (selectedId === r.id && !document.hidden) markSeen(r); else notify(r, 'done'); }
+  if (next === 'idle' && (prev === 'working' || prev === 'waiting')) { payTurn(r); r.turnTool0 = null; r.doneAt = Date.now(); if (selectedId === r.id && !document.hidden) markSeen(r); else notify(r, 'done'); }
 }
 
 // ---------- inbox tray (top bar) + tab title ----------

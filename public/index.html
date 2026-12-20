@@ -34,6 +34,8 @@
   .stat { display: flex; align-items: baseline; gap: 7px; padding: 3px 11px; font-size: 14px; color: var(--muted); }
   .stat b { font: 700 18px var(--silk); color: var(--text); text-shadow: 2px 2px 0 var(--out); }
   .stat.working b { color: var(--green); } .stat.waiting b { color: var(--amber); }
+  .stat.coins b { color: #ffd84a; } .stat.coins.bump { animation: coinBump .5s ease-out; }
+  @keyframes coinBump { 30% { transform: translateY(-3px) scale(1.08); filter: brightness(1.4); } }
   .stat[data-status] { cursor: pointer; } .stat[data-status]:hover { filter: brightness(1.25); } .stat[data-status]:active { transform: translateY(1px); }
   .tbtn { color: var(--text); padding: 4px 12px; cursor: pointer; font: 700 13px var(--silk); text-shadow: 1px 1px 0 var(--out); }
   .tbtn:hover { filter: brightness(1.15); } .tbtn:active { transform: translateY(2px); }
@@ -225,6 +227,7 @@
       <div class="stat working win" data-status="working" title="Click to jump to the robots that are working"><b id="stat-working">0</b><span>working</span></div>
       <div class="stat waiting win" data-status="waiting" title="Click to jump to the robots that need you"><b id="stat-waiting">0</b><span>need you</span></div>
       <div class="stat win" data-status="idle" title="Click to jump to the robots on a break"><b id="stat-idle">0</b><span>on break</span></div>
+      <div class="stat coins win" title="Coins: every turn a session finishes earns 5, +1 per real step (max 20)"><b id="stat-coins">0</b><span>🪙</span></div>
       <button class="tbtn win" id="alert-btn">🔕</button>
       <button class="tbtn win" id="fit-btn" title="Fit office to screen (F)">Fit</button>
       <button class="tbtn win" id="toggle-panel" title="Toggle side panel">☰</button>
