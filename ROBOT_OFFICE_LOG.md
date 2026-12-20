@@ -30,6 +30,13 @@ _Added run 18 after playing the app:_
 18. ~~checked run 20: already works~~ [office life] When a session starts a sub-agent, the lead turns to the new worker and hands it the real task in a speech bubble ("Can you map the auth module?").
 19. ~~DONE run 20~~ [office life] At night (your local clock) the lights dim and idle robots favour the charging bay and naps.
 
+_Added run 21 after a 60 s demo play-through (60 fps, no stuck/frozen robots, no spot conflicts):_
+20. ~~DONE run 21~~ [clarity] Status tags of neighbouring robots overlap (two "Bash · npm test" tags on top of each other, "Edit · App.tsx" over "replying…").
+21. [office life] Teammates react to each other's real results: when a worker's step finally works (eureka), its lead glances over and cheers.
+22. [clarity] Double-click a robot to follow it with the camera as it walks (Esc or a drag stops following).
+23. [clarity] A robot that has waited for you for more than ~2 min gets a stronger nudge (its top-bar icon pulses faster, tag turns red).
+24. [office life] Sessions idle for hours ("idle 20h") keep their robot roaming like it's mid-day; after a long idle stretch the robot settles on a sofa or charging dock and dozes until the session wakes up.
+
 ## Runs
 
 ### Run 1 — bug: robots stayed in the office after their session ended
@@ -166,3 +173,10 @@ _Added run 18 after playing the app:_
 - **Kept.**
 - **Ideas left:** #6 coins, #7 spend coins (tycoon), #8 labels cropped, #16 black bands at Fit (polish). Next run: play the app and add 5 new ideas.
 - **Next 3:** #16 black bands at Fit (polish), #6 coins (tycoon), new ideas from playing.
+
+### Run 21 — clarity: status tags no longer overlap (new idea #20)
+- **Played the app first:** 60 s of demo with checks every 0.5 s: 60 fps, ≤52 particles, no robot walking >25 s, none frozen mid-walk, no two robots on one spot, no errors. Screenshot showed overlapping status tags → added 5 new ideas (#20–#24).
+- **Changed:** `main.js`. Status tags are laid out first, then drawn: placed from the bottom of the screen up in a fixed order, and a tag that would overlap one already placed moves just above it (up to 4 steps). Stable each frame, so no jitter.
+- **Checked:** `npm test` 7/7. Demo screenshot: the neighbouring "Edit · App.tsx" / "Write · schema…" tags now stack cleanly instead of covering each other; 60 fps, no errors.
+- **Kept.**
+- **Next 3:** #22 follow a robot with the camera (clarity), #24 long-idle robots doze (office life), #16 black bands at Fit (polish).

@@ -413,6 +413,7 @@ function drawOverlayInner(t) {
   // status tags over working robots (blue RPG windows)
   const bf = Math.round(Math.max(11, Math.min(14, 5.6 * s)));
   c.font = `600 ${bf}px ${PIX}`;
+  const tags = [];
   for (const r of robots.values()) {
     let text = null, color = '#ffffff';
     const waiting = r.status === 'waiting' && r.state === 'work';
@@ -426,8 +427,19 @@ function drawOverlayInner(t) {
     const maxW = r.state === 'work' ? Math.max(50, 60 * s) : 170;
     const tx = fitText(c, text, maxW); const w = c.measureText(tx).width + bf * 0.9, h = bf * 1.25;
     const bx = clampBox(sx - w / 2, w, cam.w), by = clampBox(sy - h - u * 3, h, cam.h); // keep tags on screen near the edges
-    pixBox(c, bx, by, w, h, waiting ? { u, bg: '#ffb347', border: '#fff1d0' } : { u, grad: ['#33449a', '#18225a'], border: '#dfe6ff' });
-    c.fillStyle = waiting ? '#3a2200' : color; c.fillText(tx, bx + w / 2, by + h / 2 + 1);
+    tags.push({ r, tx, w, h, bx, by, waiting, color });
+  }
+  // neighbours' tags must not overlap: place from the bottom of the screen up (stable order), nudging a tag above any it would cover
+  tags.sort((a, b) => b.by - a.by || a.bx - b.bx || (a.r.id < b.r.id ? -1 : 1));
+  const placed = [];
+  for (const g of tags) {
+    for (let k = 0; k < 4; k++) {
+      const hit = placed.find((p) => g.bx < p.bx + p.w + 2 && p.bx < g.bx + g.w + 2 && g.by < p.by + p.h + 2 && p.by < g.by + g.h + 2);
+      if (!hit) break; g.by = Math.max(0, hit.by - g.h - 3);
+    }
+    placed.push(g);
+    pixBox(c, g.bx, g.by, g.w, g.h, g.waiting ? { u, bg: '#ffb347', border: '#fff1d0' } : { u, grad: ['#33449a', '#18225a'], border: '#dfe6ff' });
+    c.fillStyle = g.waiting ? '#3a2200' : g.color; c.fillText(g.tx, g.bx + g.w / 2, g.by + g.h / 2 + 1);
   }
   // ---- click-to-move feedback: hovered target tile + markers + pending destinations ----
   const sel = robots.get(selectedId);
