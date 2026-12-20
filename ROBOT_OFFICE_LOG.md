@@ -35,7 +35,7 @@ _Added run 21 after a 60 s demo play-through (60 fps, no stuck/frozen robots, no
 21. [office life] Teammates react to each other's real results: when a worker's step finally works (eureka), its lead glances over and cheers.
 22. [clarity] Double-click a robot to follow it with the camera as it walks (Esc or a drag stops following).
 23. ~~DONE run 22~~ [clarity] A robot that has waited for you for more than ~2 min gets a stronger nudge (its top-bar icon pulses faster, tag turns red).
-24. [office life] Sessions idle for hours ("idle 20h") keep their robot roaming like it's mid-day; after a long idle stretch the robot settles on a sofa or charging dock and dozes until the session wakes up.
+24. ~~DONE run 23~~ [office life] Sessions idle for hours ("idle 20h") keep their robot roaming like it's mid-day; after a long idle stretch the robot settles on a sofa or charging dock and dozes until the session wakes up.
 
 ## Runs
 
@@ -186,3 +186,10 @@ _Added run 21 after a 60 s demo play-through (60 fps, no stuck/frozen robots, no
 - **Checked:** `npm test` 7/7. Demo, zoomed out at 2× density, one waiting robot's wait start moved back 3 min: crops show the red halo + "3M" timer over Kilo-25 and the red-bordered first icon in the top bar; tooltip read "Servo-17 needs your OK · waiting 3m" in an earlier pass. No errors.
 - **Kept.**
 - **Next 3:** #24 long-idle robots doze (office life), #22 follow a robot with the camera (clarity), #16 black bands at Fit (polish).
+
+### Run 23 — office life: long-idle robots wind down and doze (idea #24)
+- **Changed:** `robots.js`. New `longIdle` getter: a lead robot whose session has had no real turn for over 1 hour (my choice), using the same "last finished" time as the hud. Its breaks then go to charging docks and nap spots (×12) or the lounge (×3, always the napping pose), everything else ×0.1, never a random wander; dozing lasts 3× longer so it stays put. As soon as the session works again, status is no longer idle and it goes back to its desk as before. Based only on real session timestamps.
+- **Checked:** `npm test` 7/7. Live app: Gizmo-19 (your session, idle 21 h) is `longIdle`; 3000 sampled break choices → 2940 dozing spots, vs 914 when the same robot is treated as just finished. Live screenshot: Gizmo-19 dozing on the meeting-room couch with a "z", office fine, no errors.
+- **Kept.**
+- **Ideas left:** #6 coins, #7 spend coins (tycoon), #8 labels cropped, #16 black bands at Fit (polish), #21 teammates cheer a eureka (office life), #22 follow a robot (clarity).
+- **Next 3:** #22 follow a robot with the camera (clarity), #16 black bands at Fit (polish), #21 teammates cheer (office life).

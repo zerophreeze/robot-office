@@ -255,8 +255,11 @@ class Robot {
     return null;
   }
 
+  // session idle for over an hour (no real turn since): the robot winds down instead of roaming like it's mid-day
+  get longIdle() { if (this.isWorker || this.status !== 'idle') return false; const end = Math.max(this.doneAt || 0, (this.sess.recap || {}).turnEndedTs || 0); return end > 0 && Date.now() - end > 3600e3; }
   chooseSpot() {
-    if (Math.random() < 0.08) return null;
+    const sleepy = this.longIdle;
+    if (!sleepy && Math.random() < 0.08) return null;
     const likes = this.char.likes;
     const free = spots.filter((s) => !s.occupant && s.kind !== this.lastKind);
     if (!free.length) return null;
@@ -266,6 +269,7 @@ class Robot {
     const night = skyColors().night; // late at night (your clock) breaks get quieter: recharge, nap, read
     let total = 0; const w = free.map((s) => {
       let v = s.weight; if (likes.includes(s.kind)) v *= 4; if (lowBattery && s.kind === 'charge') v *= 6; if (QUICK.has(s.kind)) v *= 0.6;
+      if (sleepy) { if (s.kind === 'charge' || s.kind === 'nap') v *= 12; else if (s.kind === 'lounge') v *= 3; else v *= 0.1; }
       if (night) { if (s.kind === 'charge' || s.kind === 'nap') v *= 4; else if (s.kind === 'lounge' || s.kind === 'read') v *= 1.6; else if (/^(dance|arcade|pingpong|foosball|darts)$/.test(s.kind)) v *= 0.4; }
       if (this.char.chat > 0.6 && others.some((o) => o.spot && Math.hypot(o.spot.px - s.px, o.spot.py - s.py) < 50)) v *= 2.5;
       total += v; return v;
@@ -304,8 +308,9 @@ class Robot {
     if (QUICK.has(s.kind)) d = rnd(5, 9);
     if (s.kind === 'charge') d = rnd(20, 40); if (s.kind === 'nap') d = rnd(20, 45); if (s.kind === 'tv' || s.kind === 'pool') d = rnd(18, 35);
     if (this.char.likes.includes(s.kind)) d *= 1.4;
+    const sleepy = this.longIdle; if (sleepy && (s.kind === 'charge' || s.kind === 'nap' || s.kind === 'lounge')) d *= 3; // dozes for minutes, not seconds
     this.timer = d; this.actT = 0; this.nextFx = 0.5;
-    if (s.kind === 'lounge') this.loungeMode = pick(['talk', 'nap', 'look']);
+    if (s.kind === 'lounge') this.loungeMode = sleepy ? 'nap' : pick(['talk', 'nap', 'look']);
     if (s.kind === 'pingpong') {
       const o = ppOther(s).occupant;
       if (o && o.state === 'act' && o.activity === 'pingpong') { const g = rnd(18, 32); this.timer = o.timer = g; emit({ kind: 'glyph', ch: '🏓', x: (ppL.px + ppR.px) / 2, y: ppL.py - 30, vy: -8, life: 1.4, color: '#ffffff' }); } // both here: game on, same length
