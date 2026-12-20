@@ -32,7 +32,7 @@ _Added run 18 after playing the app:_
 
 _Added run 21 after a 60 s demo play-through (60 fps, no stuck/frozen robots, no spot conflicts):_
 20. ~~DONE run 21~~ [clarity] Status tags of neighbouring robots overlap (two "Bash · npm test" tags on top of each other, "Edit · App.tsx" over "replying…").
-21. [office life] Teammates react to each other's real results: when a worker's step finally works (eureka), its lead glances over and cheers.
+21. ~~DONE run 25~~ [office life] Teammates react to each other's real results: when a worker's step finally works (eureka), its lead glances over and cheers.
 22. ~~DONE run 24~~ [clarity] Double-click a robot to follow it with the camera as it walks (Esc or a drag stops following).
 23. ~~DONE run 22~~ [clarity] A robot that has waited for you for more than ~2 min gets a stronger nudge (its top-bar icon pulses faster, tag turns red).
 24. ~~DONE run 23~~ [office life] Sessions idle for hours ("idle 20h") keep their robot roaming like it's mid-day; after a long idle stretch the robot settles on a sofa or charging dock and dozes until the session wakes up.
@@ -199,3 +199,10 @@ _Added run 21 after a 60 s demo play-through (60 fps, no stuck/frozen robots, no
 - **Checked:** `npm test` 7/7. Demo: double-clicked a walking robot (Beep-40) via a real dblclick event → following on; distance from screen centre sampled every 0.5 s: 53 → 25 → 24 → 28 px while walking, then it sat at a top-row desk where the camera stops at the wall (174 px, expected). Esc stopped following. Screenshot shows the chip and the robot in view, no errors.
 - **Kept.**
 - **Next 3:** #21 teammates cheer a eureka (office life), #16 black bands at Fit (polish), #6 coins (tycoon).
+
+### Run 25 — office life: coworkers cheer a real fix (idea #21)
+- **Changed:** `robots.js`, new `cheerOn()` called from `feel()` on a eureka. A eureka is real: the server sends it only when a step succeeds after 2+ failures in a row. Up to 3 reactors, teammates first, then robots within 100 px: each turns toward the robot (if standing), hops in the existing 'cheer' pose with 👏/🎉/🙌, staggered 0.9–2 s; the first one also says a short line ("Nice one, <name>!", "Way to go!"…) unless already talking. Sleeping, chatting or already-emoting robots are skipped.
+- **Checked:** `npm test` 7/7. Demo: fed one robot a eureka through `handleEvent` (same path as the real event). Its two neighbours (24 px, 35 px) each got a 🎉, and the nearest said "Way to go!" to it; screenshot shows "Aha! That was it." + "Way to go!" + 🎉. No errors. First pass also showed cheers far away; those were turn-finish cheers already in the game (line 211), not this change.
+- **Kept.**
+- **Ideas left:** #6 coins, #7 spend coins (tycoon), #8 labels cropped, #16 black bands at Fit (polish). Fewer than 3 non-tycoon ideas → next run plays the app and adds 5 ideas.
+- **Next 3:** #16 black bands at Fit (polish), #6 coins (tycoon), new ideas from playing.

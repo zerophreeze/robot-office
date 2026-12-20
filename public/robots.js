@@ -656,6 +656,22 @@ function feel(r, mood, t) {
   if (m.glyph) emit({ kind: 'glyph', ch: m.glyph, x: r.x + 7, y: r.y - 46, vy: -9, life: 1.6, color: m.color, size: 1.25 });
   if (mood === 'eureka') for (let i = 0; i < 14; i++) { const a = Math.random() * Math.PI * 2; emit({ kind: 'px', x: r.x, y: r.y - 34, vx: Math.cos(a) * 30, vy: Math.sin(a) * 30 - 20, grav: 60, life: 0.8, color: pick(['#ffd84a', '#fff3b0', '#ffffff']) }); }
   if (m.lines && Math.random() < m.chance && !(r.speech && r.speech.until > t && r.speech.kind !== 'self')) later(0.35, (tt) => r.say(pick(m.lines), tt, { kind: 'self' }));
+  if (mood === 'eureka') cheerOn(r, t);
+}
+// a real fix after a failing streak: teammates and robots sitting nearby glance over and cheer (up to 3)
+function cheerOn(r, t) {
+  const team = teamOf(r), near = [];
+  for (const o of robots.values()) {
+    if (o === r || o.gone || o.alpha < 1 || o.conv || robotExpression(o, t) === 'sleep' || emoteOf(o, t)) continue;
+    const d = Math.hypot(o.x - r.x, o.y - r.y), mate = teamOf(o) === team;
+    if (mate || d < 100) near.push({ o, k: (mate ? 0 : 1000) + d });
+  }
+  near.sort((a, b) => a.k - b.k).slice(0, 3).forEach(({ o }, i) => later(0.9 + i * 0.45 + Math.random() * 0.3, (tt) => {
+    if (o.gone || o.conv) return;
+    if (!o.sitting && o.state !== 'walk') o.face = Math.abs(r.x - o.x) > Math.abs(r.y - o.y) ? (r.x < o.x ? 'left' : 'right') : (r.y < o.y ? 'up' : 'down');
+    feel(o, 'cheer', tt); emit({ kind: 'glyph', ch: pick(['👏', '🎉', '🙌']), x: o.x + 7, y: o.y - 44, vy: -9, life: 1.4, color: '#ffd84a', size: 1.1 });
+    if (i === 0 && !(o.speech && o.speech.until > tt)) o.say(pick([`Nice one, ${r.name}!`, 'Woo! 🎉', 'Told you you’d get it!', 'Way to go!', 'Ha, finally!']), tt, { to: r.id, kind: 'self' });
+  }));
 }
 const emoteOf = (r, t) => (r.emote && t < r.emote.until ? r.emote.kind : null);
 const isStuck = (r) => !!(r.sess && r.sess.mood && r.sess.mood.stuck && r.status === 'working');
