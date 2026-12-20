@@ -27,8 +27,8 @@ _Added run 18 after playing the app:_
 15. ~~DONE run 18~~ [clarity] On page load (or after a server restart) every robot walked in from the elevator, so for ~10 s even working ones read "Heading to desk…". Start them where they really are.
 16. [polish] With the annex open, "Fit" leaves black bands above and below the office; fill them (e.g. a dim backdrop) or fit tighter.
 17. ~~DONE run 19~~ [clarity] Zoomed out with the annex open, pod signs and status tags get too small to read; keep a minimum readable size.
-18. [office life] When a session starts a sub-agent, the lead turns to the new worker and hands it the real task in a speech bubble ("Can you map the auth module?").
-19. [office life] At night (your local clock) the lights dim and idle robots favour the charging bay and naps.
+18. ~~checked run 20: already works~~ [office life] When a session starts a sub-agent, the lead turns to the new worker and hands it the real task in a speech bubble ("Can you map the auth module?").
+19. ~~DONE run 20~~ [office life] At night (your local clock) the lights dim and idle robots favour the charging bay and naps.
 
 ## Runs
 
@@ -158,3 +158,11 @@ _Added run 18 after playing the app:_
 - **Checked:** `npm test` 7/7. Demo with the annex open at 1× density: before/after crops at Fit: signs bigger and longer ("Tune training data loa…" vs earlier cut). Zoomed fully out: at first "LIBRARY LOUNGE" and "MEETING ROOM" ran together → added fit-to-room → 2× crop shows Pantry / Library Lounge / Meeting Room / Charging Bay clearly separated. One slip on the way (an inline comment swallowed the rest of a line and stopped drawing) was caught by the screenshot check and fixed before committing.
 - **Kept.**
 - **Next 3:** #18 lead hands a worker its task (office life), #16 black bands at Fit (polish), #19 night mode (office life).
+
+### Run 20 — office life: quieter breaks at night (idea #19); idea #18 already works
+- **Checked first, #18 (lead hands a worker its task):** already built: when Claude starts a sub-agent, the server sends a `delegate` event with the real task description, the lead says "@Worker <task>" and the worker acknowledges. No change.
+- **Changed:** `robots.js`. Late at night by your clock (19:30–05:00, when the office already dims and the windows show stars), robots on a break pick quieter things: charging docks and nap spots ×4, lounge and reading ×1.6, dance floor / arcade / ping pong / foosball / darts ×0.4. Daytime is unchanged. Only idle robots' breaks change; work is untouched.
+- **Checked:** `npm test` 7/7. Sampled 4000 break choices for one robot: day → quiet 621 / games 408; forced night → quiet 1410 / games 129. Night screenshot (it really is night here): a robot recharging in the Charging Bay, office looks fine, no errors.
+- **Kept.**
+- **Ideas left:** #6 coins, #7 spend coins (tycoon), #8 labels cropped, #16 black bands at Fit (polish). Next run: play the app and add 5 new ideas.
+- **Next 3:** #16 black bands at Fit (polish), #6 coins (tycoon), new ideas from playing.

@@ -263,8 +263,10 @@ class Robot {
     const lowBattery = Math.random() < 0.12;
     // social robots like being near friends
     const others = [...robots.values()].filter((r) => r !== this && r.mode === 'leisure');
+    const night = skyColors().night; // late at night (your clock) breaks get quieter: recharge, nap, read
     let total = 0; const w = free.map((s) => {
       let v = s.weight; if (likes.includes(s.kind)) v *= 4; if (lowBattery && s.kind === 'charge') v *= 6; if (QUICK.has(s.kind)) v *= 0.6;
+      if (night) { if (s.kind === 'charge' || s.kind === 'nap') v *= 4; else if (s.kind === 'lounge' || s.kind === 'read') v *= 1.6; else if (/^(dance|arcade|pingpong|foosball|darts)$/.test(s.kind)) v *= 0.4; }
       if (this.char.chat > 0.6 && others.some((o) => o.spot && Math.hypot(o.spot.px - s.px, o.spot.py - s.py) < 50)) v *= 2.5;
       total += v; return v;
     });
