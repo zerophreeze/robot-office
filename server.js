@@ -181,6 +181,12 @@ function askInfo(name, input) {
   } catch { return null; }
 }
 
+function startTurn(s, txt, ts) {
+  if (txt && !s.owner) { if (!s.goal && s.fromStart) s.goal = txt; s.lastPrompt = txt; s.lastPromptTs = ts; addHist(s, { k: 'you', text: txt }, ts); }
+  s.cmdTurn = null; s.turnStartTs = ts || Date.now(); s.turnFails = 0; s.failStreak = 0;
+  s.turnActive = true; s.pending.clear(); s.turns++;
+  s.lastKind = 'thinking'; s.lastTool = null; s.lastToolDetail = null;
+}
 function isRealPrompt(content) {
   if (typeof content === 'string') {
     const t = content.trimStart();
@@ -235,18 +241,19 @@ function applyRecord(s, r) {
         }
       }
     }
-    if (!r.isMeta && isRealPrompt(c)) {
-      const txt = promptText(c);
-      if (txt && !s.owner) { if (!s.goal && s.fromStart) s.goal = txt; s.lastPrompt = txt; s.lastPromptTs = ts; addHist(s, { k: 'you', text: txt }, ts); }
-      s.turnStartTs = ts || Date.now(); s.turnFails = 0; s.failStreak = 0;
-      s.turnActive = true; s.pending.clear(); s.turns++;
-      s.lastKind = 'thinking'; s.lastTool = null; s.lastToolDetail = null;
+    if (!r.isMeta && isRealPrompt(c)) startTurn(s, promptText(c), ts);
+    else if (!r.isMeta) { // a slash command (e.g. /loop, a skill) starts a turn only if Claude answers it; local ones (/model, /clear) reply with <local-command-stdout>
+      const raw = typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => (x && x.type === 'text' && x.text) || '').join('') : '';
+      const t0 = raw.trimStart();
+      if (t0.startsWith('<command-')) { const name = (t0.match(/<command-name>([^<]*)<\/command-name>/) || [])[1]; s.cmdTurn = { ts: ts || Date.now(), text: name ? name.trim() : null }; }
+      else if (t0.startsWith('<local-command')) s.cmdTurn = null;
     }
     if (ts) s.lastEventTs = Math.max(s.lastEventTs, ts);
     return;
   }
 
   if (r.type === 'assistant' && r.message) {
+    if (s.cmdTurn) { const k = s.cmdTurn; s.cmdTurn = null; startTurn(s, k.text, k.ts); }
     const c = r.message.content;
     if (Array.isArray(c)) {
       for (const item of c) {

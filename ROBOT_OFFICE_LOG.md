@@ -37,6 +37,9 @@ _Added run 21 after a 60 s demo play-through (60 fps, no stuck/frozen robots, no
 23. ~~DONE run 22~~ [clarity] A robot that has waited for you for more than ~2 min gets a stronger nudge (its top-bar icon pulses faster, tag turns red).
 24. ~~DONE run 23~~ [office life] Sessions idle for hours ("idle 20h") keep their robot roaming like it's mid-day; after a long idle stretch the robot settles on a sofa or charging dock and dozes until the session wakes up.
 
+_Added run 27:_
+25. ~~DONE run 27~~ [bug] A turn started by a slash command (/loop, skills) was never counted as a new turn, so the pod sign showed "busy 21h" and coins could pay such turns only once.
+
 ## Runs
 
 ### Run 1 — bug: robots stayed in the office after their session ended
@@ -212,3 +215,11 @@ _Added run 21 after a 60 s demo play-through (60 fps, no stuck/frozen robots, no
 - **Checked:** `npm test` 7/7. Demo: two turns finished → "+5 🪙" (already running at load) and "+13 🪙" (8 steps); counter 18; `localStorage['ro-coins']` stayed empty. Top-bar crop shows the gold "18 🪙" counter. Live page loads with counter 0, 2 robots, no errors.
 - **Kept.**
 - **Next 3:** #7 spend coins on decor (tycoon), #16 black bands at Fit (polish), new ideas from playing (only 3 left).
+
+### Run 27 — bug: turns started by slash commands (new idea #25)
+- **Played the app first:** 90 s demo check for working robots not seated >20 s, duplicate names, robots lingering after their session ended → none, no errors.
+- **Found:** this session's pod sign said "busy 21h". `isRealPrompt` skips every message starting with `<command-`, so a turn started by `/loop` (or any skill/custom command) never reset `turnStartTs`. Effects: wrong busy/idle times on pod signs and in the recap, the "this turn" steps list stretched back to an old prompt, failing-streak moods didn't reset, and run 26's coins (one payment per turn start) would pay command-started turns only once.
+- **Changed:** `server.js`. A `<command-…>` message is remembered and starts the turn only when Claude actually answers it (the next assistant record). A `<local-command-stdout>` reply means a local command like /model or /clear, so it is dropped. Turn-start code moved into `startTurn()`, unchanged; the remembered command is also cleared by a normal prompt. XP counting is untouched. New test `test/command-turn.test.js`: /loop answered → new turn; /model → no turn.
+- **Checked:** new test fails on the old code (turn start 30 min back) and passes on the new; `npm test` 8/8. Restarted my server (task bsrkg5hgt, old one stopped). Live `/api/state`: this session's turn starts at 10:58, when this run began; pod signs read "busy 4m" / "idle 4m" (the other session really was used at 10:53–10:57, confirmed in its transcript). Screenshot fine, no errors.
+- **Kept.**
+- **Next 3:** #7 spend coins on decor (tycoon), #16 black bands at Fit (polish), #8 labels cropped (polish). Then play the app for new ideas.
