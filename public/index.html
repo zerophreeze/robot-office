@@ -84,6 +84,8 @@
   .tray-bot img { width: 20px; height: 31px; image-rendering: pixelated; margin-bottom: 1px; }
   .tray-bot:hover { transform: translateY(-2px); } .tray-bot.sel { border-color: var(--cyan); }
   .tray-bot.k-question, .tray-bot.k-permission { animation: trayPulse 1.2s ease-in-out infinite; }
+  .tray-bot.long { border-color: #ff6b6b; animation: trayUrgent .6s ease-in-out infinite; } /* waited > 2 min */
+  @keyframes trayUrgent { 50% { box-shadow: 0 0 0 3px var(--out), 0 0 16px 5px rgba(255,77,77,.8); transform: translateY(-1px); } }
   @keyframes trayPulse { 50% { box-shadow: 0 0 0 3px var(--out), 0 0 14px 3px rgba(255,179,71,.65); } }
   .tb-badge { position: absolute; top: -6px; right: -8px; width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--silk); box-shadow: 0 0 0 2px var(--out); }
   .k-question .tb-badge { background: #ffb347; color: #3a2200; } .k-permission .tb-badge { background: #ff7a59; color: #2a0b00; } .k-done .tb-badge { background: #7dff9a; color: #0b3018; }

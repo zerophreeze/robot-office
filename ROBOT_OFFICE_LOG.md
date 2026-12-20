@@ -34,7 +34,7 @@ _Added run 21 after a 60 s demo play-through (60 fps, no stuck/frozen robots, no
 20. ~~DONE run 21~~ [clarity] Status tags of neighbouring robots overlap (two "Bash · npm test" tags on top of each other, "Edit · App.tsx" over "replying…").
 21. [office life] Teammates react to each other's real results: when a worker's step finally works (eureka), its lead glances over and cheers.
 22. [clarity] Double-click a robot to follow it with the camera as it walks (Esc or a drag stops following).
-23. [clarity] A robot that has waited for you for more than ~2 min gets a stronger nudge (its top-bar icon pulses faster, tag turns red).
+23. ~~DONE run 22~~ [clarity] A robot that has waited for you for more than ~2 min gets a stronger nudge (its top-bar icon pulses faster, tag turns red).
 24. [office life] Sessions idle for hours ("idle 20h") keep their robot roaming like it's mid-day; after a long idle stretch the robot settles on a sofa or charging dock and dozes until the session wakes up.
 
 ## Runs
@@ -180,3 +180,9 @@ _Added run 21 after a 60 s demo play-through (60 fps, no stuck/frozen robots, no
 - **Checked:** `npm test` 7/7. Demo screenshot: the neighbouring "Edit · App.tsx" / "Write · schema…" tags now stack cleanly instead of covering each other; 60 fps, no errors.
 - **Kept.**
 - **Next 3:** #22 follow a robot with the camera (clarity), #24 long-idle robots doze (office life), #16 black bands at Fit (polish).
+
+### Run 22 — clarity: stronger nudge after 2 min of waiting (idea #23)
+- **Changed:** `hud.js`, `index.html`. Once a robot has waited for you for more than 2 minutes (`LONG_WAIT_MS`, my choice), its badge in the office pulses faster with a bigger red halo and shows how long it has waited ("3M") underneath. Its top-bar icon gets a red border and a faster red glow, and the tooltip adds "· waiting 3m". Under 2 minutes nothing changes.
+- **Checked:** `npm test` 7/7. Demo, zoomed out at 2× density, one waiting robot's wait start moved back 3 min: crops show the red halo + "3M" timer over Kilo-25 and the red-bordered first icon in the top bar; tooltip read "Servo-17 needs your OK · waiting 3m" in an earlier pass. No errors.
+- **Kept.**
+- **Next 3:** #24 long-idle robots doze (office life), #22 follow a robot with the camera (clarity), #16 black bands at Fit (polish).

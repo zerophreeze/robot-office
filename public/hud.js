@@ -28,6 +28,8 @@ function attention() {
   const rank = { question: 0, permission: 0, done: 1 };
   return out.sort((a, b) => rank[a.k] - rank[b.k] || (a.r.waitSince || doneAt(a.r)) - (b.r.waitSince || doneAt(b.r)));
 }
+const LONG_WAIT_MS = 120000; // waited this long for you → stronger nudge (faster red pulse + timer)
+const longWait = (r) => r.status === 'waiting' && r.waitSince && Date.now() - r.waitSince > LONG_WAIT_MS;
 const BADGE = { question: { glyph: '?', bg: '#ffb347', fg: '#3a2200', label: 'has a question' }, permission: { glyph: '!', bg: '#ff7a59', fg: '#2a0b00', label: 'needs your OK' }, done: { glyph: '✓', bg: '#7dff9a', fg: '#0b3018', label: 'finished — your turn' } };
 
 // status transitions → notifications, "done" timestamps
@@ -42,15 +44,15 @@ function noteTransition(r, prev, next) {
 let lastTray = null;
 function renderTray() {
   const list = attention();
-  const sig = list.map((a) => a.r.id + a.k + (a.r.id === selectedId)).join('|');
+  const sig = list.map((a) => a.r.id + a.k + (a.r.id === selectedId) + longWait(a.r)).join('|');
   const waiting = list.filter((a) => a.k !== 'done').length, done = list.length - waiting;
   document.title = (waiting ? `(${waiting}) ` : '') + (done ? '✓ ' : '') + 'Robot Office';
   if (sig === lastTray) return; lastTray = sig;
   const el = $('tray');
   el.innerHTML = list.length ? list.slice(0, 9).map((a, i) => {
     const b = BADGE[a.k], s = a.r.sess;
-    const tip = `${a.r.name} ${b.label}\n“${s.name || s.title || s.project}”${a.k !== 'done' && s.ask ? '\n' + (s.ask.kind === 'question' ? s.ask.questions[0]?.question : `${s.ask.tool}: ${s.ask.what || ''}`) : ''}`;
-    return `<button class="tray-bot k-${a.k} ${a.r.id === selectedId ? 'sel' : ''}" data-id="${esc(a.r.id)}" title="${esc(tip)}"><img src="${portrait(a.r)}" alt=""><span class="tb-badge">${b.glyph}</span>${i < 9 ? `<span class="tb-key">${i + 1}</span>` : ''}</button>`;
+    const tip = `${a.r.name} ${b.label}${longWait(a.r) ? ' · waiting ' + dur(Date.now() - a.r.waitSince) : ''}\n“${s.name || s.title || s.project}”${a.k !== 'done' && s.ask ? '\n' + (s.ask.kind === 'question' ? s.ask.questions[0]?.question : `${s.ask.tool}: ${s.ask.what || ''}`) : ''}`;
+    return `<button class="tray-bot k-${a.k} ${a.r.id === selectedId ? 'sel' : ''} ${longWait(a.r) ? 'long' : ''}" data-id="${esc(a.r.id)}" title="${esc(tip)}"><img src="${portrait(a.r)}" alt=""><span class="tb-badge">${b.glyph}</span>${i < 9 ? `<span class="tb-key">${i + 1}</span>` : ''}</button>`;
   }).join('') + (list.length > 9 ? `<span class="tray-more">+${list.length - 9}</span>` : '') : `<span class="tray-empty">✓ Nothing needs you</span>`;
 }
 $('tray').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) openRobot(b.dataset.id); });
@@ -245,8 +247,13 @@ function drawAttention(c, t, s, u) {
     if (on) {
       const bob = k === 'done' ? Math.sin(t * 2) * 1.5 : -Math.abs(Math.sin(t * 4)) * 5;
       const x = Math.round(sx), y = Math.round(sy - R - 6 + bob);
-      if (k !== 'done') { c.globalAlpha = 0.35 + 0.25 * Math.sin(t * 6); c.fillStyle = b.bg; c.beginPath(); c.arc(x, y, R * (1.5 + 0.2 * Math.sin(t * 6)), 0, 7); c.fill(); c.globalAlpha = 1; }
+      const lw = longWait(r), sp = lw ? 11 : 6;
+      if (k !== 'done') { c.globalAlpha = (lw ? 0.5 : 0.35) + 0.25 * Math.sin(t * sp); c.fillStyle = lw ? '#ff4d4d' : b.bg; c.beginPath(); c.arc(x, y, R * ((lw ? 1.8 : 1.5) + 0.2 * Math.sin(t * sp)), 0, 7); c.fill(); c.globalAlpha = 1; }
       pixBadge(c, x, y, R, b, u);
+      if (lw) { // how long it has been waiting, under the badge
+        const fs = Math.round(Math.max(10, R * 0.85)); c.font = `700 ${fs}px ${SILK}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+        outlinedText(c, dur(Date.now() - r.waitSince), x, y + R + fs * 0.6 + 2, '#ffb0a8', OUT, Math.max(2, fs / 4));
+      }
     } else {
       // arrow at the screen edge pointing at the robot
       const cx = cam.w / 2, cy = cam.h / 2, dx = sx - cx, dy = sy - cy;
