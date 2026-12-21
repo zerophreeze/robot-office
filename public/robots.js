@@ -148,6 +148,7 @@ function toolScreen(tool, status) {
 const TOOL_ICON = { code: '✎', term: '>_', read: '👁', web: '🌐', agent: '🤖', todo: '☑', think: '💭', chat: '💬', wait: '?' };
 
 // ============================================================================
+let lastSpawnAt = 0; // when the last robot stepped out of the lift (s, performance clock), to queue simultaneous arrivals
 class Robot {
   constructor(sess, t) {
     this.id = sess.id; this.sess = sess; this.isWorker = !!sess.isWorker; this.parentId = sess.parentId || null;
@@ -177,7 +178,9 @@ class Robot {
     this.hatColor = ['#ffc93c', '#ff8f3c', '#3cc8ff', '#8cff6b', '#ff6bd5'][hash(sess.agentType || sess.id) % 5];
     // spawn at the elevator
     this.x = elevator.x + 24; this.y = 3 * TS + 8; this.alpha = 0; this.face = 'down';
-    this.state = 'spawn'; this.timer = 1.0; elevator.openUntil = performance.now() + 1800;
+    // several robots arriving at once (a lead handing out sub-agents) step out of the lift one at a time, ~0.7 s apart
+    const nowS = performance.now() / 1000; lastSpawnAt = Math.min(Math.max(lastSpawnAt + 0.7, nowS), nowS + 6); this.spawnWait = lastSpawnAt - nowS; // at most 6 s in the queue
+    this.state = 'spawn'; this.timer = 1.0; elevator.openUntil = performance.now() + 1800 + this.spawnWait * 1000;
     this.path = []; this.spot = null; this.desk = null; this.activity = null; this.item = null; this.sitting = false;
     this.moving = false; this.walkT = 0; this.bubble = null; this.doneUntil = 0; this.carry = null; this.carryUntil = 0;
     this.drones = []; this.speedMul = this.char.speed; this.lastKind = null; this.gone = false; this.dead = false; this.leaving = false;
@@ -330,7 +333,7 @@ class Robot {
   // already in the office when the page opened: start where it really is (at its desk if working) instead of walking in
   placeNow(t) {
     if (this.isWorker && this.status === 'done') return; // it'll walk in to report
-    this.alpha = 1;
+    this.alpha = 1; this.spawnWait = 0; // already in the office when the page opens: no lift queue
     if (this.wantDesk && this.desk) { this.mode = 'desk'; this.x = this.desk.seatX; this.y = this.desk.seatY; this.sitAtDesk(t); return; }
     this.mode = 'leisure';
     let sp = this.chooseSpot(); if (sp && sp.kind === 'pingpong') sp = null; // ping pong needs a partner walking over
@@ -435,6 +438,7 @@ class Robot {
     if (this.speech && t > this.speech.until) this.speech = null;
     if (this.carry && t > this.carryUntil) this.carry = null;
     if (this.conv && t > this.conv.until) this.conv = null;
+    if (this.state === 'spawn' && this.spawnWait > 0) { this.spawnWait -= dt; return; } // still in the lift, queued behind the others
     this.alpha = Math.min(1, this.alpha + dt * 2);
 
     // worker finished → report to manager

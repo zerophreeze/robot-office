@@ -69,7 +69,7 @@ _Added run 43:_
 
 _Added run 45 after playing the app:_
 43. ~~DONE run 45~~ [clarity] "On the floor" lists teams alphabetically, so a team that needs you can sit below idle ones; long-quiet teams look as loud as busy ones.
-44. [office life] Sub-agents spawned together walk out of the lift in a short single-file line instead of all at once.
+44. ~~DONE run 47~~ [office life] Sub-agents spawned together walk out of the lift in a short single-file line instead of all at once.
 45. [tycoon] Shop item: "Big screen" for the game room TV (bigger screen, robots watching it cheer more), 80 🪙.
 46. [polish] Optional soft typing ticks while robots type (off by default, toggle next to 🔔).
 47. ~~DONE run 46~~ [clarity] Hovering a pod sign that says "waits 3m" shows the question being asked (it's only on the robot/tray today).
@@ -379,3 +379,9 @@ _Added run 45 after playing the app:_
 - **Checked:** `npm test` 8/8. Demo: waited for a waiting pod (Luma-15, question), hovered its sign with a real mousemove: tooltip read "Dark mode polish / ml-pipeline · waits <1m · 2 robots / ❓ Which approach do you prefer for the cache?"; zoomed screenshot fine; no errors.
 - **Kept.**
 - **Next 3:** #44 sub-agents walk in single file (office life), #45 big screen (tycoon), #46 typing ticks (polish).
+
+### Run 47 — office life: arrivals step out of the lift one at a time (idea #44)
+- **Changed:** `robots.js`: a shared `lastSpawnAt`. Each new robot coming through the lift waits until 0.7 s after the previous one (`spawnWait`, max 6 s in the queue), invisible in the lift; the lift stays open for the queue. So a lead that hands out several sub-agents at once sees them walk out in single file instead of popping out stacked. `placeNow` (robots already in the office when the page opens) clears its wait, and `main.js` resets the queue after that first batch so only robots that really use the lift hold slots. Spacing and cap are my choices.
+- **Checked:** `npm test` 8/8. First test showed a bug in my first version: the robots placed at page load filled the queue, so a new robot waited ~6 s. Fixed as above. Demo after the fix: 3 sub-agents created in the same instant appeared at 0.04 s, 0.75 s, 1.44 s and were spread along the corridor (screenshot: single file out of the lift). Live page: both robots placed normally (alpha 1, no wait, queue 0), no errors.
+- **Kept.**
+- **Next 3:** #45 big screen (tycoon), #46 typing ticks (polish), #30 desk plants (tycoon). Next run must be bug/clarity if possible: after this run, two more 3–5 runs in a row isn't allowed (#45 would be the 2nd; fine once).

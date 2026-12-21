@@ -123,6 +123,7 @@ function applySessions(list) {
     }
   }
   for (const r of placeNow) r.placeNow(t);
+  if (placeNow.length) { const nowS = performance.now() / 1000; lastSpawnAt = Math.max(0, ...[...robots.values()].filter((r) => r.state === 'spawn' && r.spawnWait > 0).map((r) => nowS + r.spawnWait)); } // only robots really using the lift hold queue slots
   if (list.length) firstBatch = false;
   for (const r of robots.values()) if (!ids.has(r.id)) r.gone = true;
   for (const s of list) for (const e of s.events || []) { if (seenEvents.has(e.seq)) continue; seenEvents.add(e.seq); handleEvent(s, e, t); }
