@@ -61,7 +61,7 @@ _Added run 39 after playing the app:_
 37. ~~DONE run 39~~ [bug] Robots pile onto the same tile: a visitor landing on its friend, and workers that finish together all reporting from one spot.
 38. ~~DONE run 40~~ [clarity] The tray shows "✓" for a finished session, but not which one; hovering a ✓ tray robot should say what it finished.
 39. ~~DONE run 42~~ [office life] At night (after 19:30) the last idle robots switch off desk lamps / monitors as they head to charge.
-40. [tycoon] Coin milestones: the first 100 / 500 coins earn a small framed "Employee of the month" plaque on the wall (real earnings only).
+40. ~~DONE run 44~~ [tycoon] Coin milestones: the first 100 / 500 coins earn a small framed "Employee of the month" plaque on the wall (real earnings only).
 41. [polish] Workers' report speech bubbles are long; wrap "Done: …" to two lines max with an ellipsis.
 
 _Added run 43:_
@@ -353,3 +353,9 @@ _Added run 43:_
 - **Checked:** `npm test` 8/8 (three times). The new assertion fails on the old server ("/loop") and passes on the new one. Restarted my own server task (needed for a server change: stopped bsrkg5hgt, started bolrr9as9). Live `/api/state`: this session's lastPrompt now starts "/loop Improve Robot Office by ONE small…", the other session's normal prompt is unchanged; the card screenshot shows it wrapped to 3 lines; no errors.
 - **Kept.**
 - **Next 3:** #41 shorter report bubbles (polish), #40 coin milestone plaque (tycoon), #30 desk plants (tycoon). After this: 4 ideas left (#8, #30, #40, #41).
+
+### Run 44 — tycoon: award certificates for coin milestones (idea #40)
+- **Changed:** `hud.js`: `AWARD_AT = [100, 250, 500, 1000]` lifetime coins. Lifetime = coins left + what the shop took (30 per poster, 60 for the espresso machine). That's exact because coins only come from finished turns and only go to the shop, so no new save field and your existing earnings count straight away. When a real turn's pay crosses a milestone, the new certificate appears with sparkles and a 🏆, and the robot that earned it says "🏆 100 coins earned — the office got an award!". The shop gains a row "🏆 Awards 1/4 on the wall · next at 250 earned (110 so far)". `world.js`: `awards` + `AWARD_SLOTS`, a 2×2 grid of small framed certificates (wood frame, cream paper, gold seal) on the open-workspace wall under the air conditioner, between the window and the ROBOT OFFICE sign. Milestones, look and spot are my choices.
+- **Checked:** `npm test` 8/8. Demo: wallet 95 + a 15-coin turn → 110, awards 0→1, robot said the award line, shop row correct. Zoomed screenshots with all 4 earned: first version overlapped the baseboard and read like drawers, so I restyled them as certificates and moved them up into the free wall; the final screenshot shows them clear of the AC, window and sign. Live page loads, no errors (headless browser has its own empty storage, so it shows 0 there; yours uses your real earnings).
+- **Kept.**
+- **Next 3:** #41 shorter report bubbles (polish), #30 desk plants (tycoon), #8 labels cropped (polish). Only 3 left → next run plays the app and adds 5 ideas; it should also be bug/clarity (the last two were clarity + tycoon, so a 3rd office/tycoon/polish run in a row isn't allowed after the next one).

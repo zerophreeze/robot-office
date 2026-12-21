@@ -47,11 +47,22 @@ function payTurn(r) {
   w.coins += amt; w.paid[r.id] = key; w.earned = w.earned || {}; w.earned[r.id] = (w.earned[r.id] || 0) + amt; // per session, shown on its card
   const ids = Object.keys(w.paid); if (ids.length > 200) for (const id of ids.slice(0, ids.length - 200)) { delete w.paid[id]; delete w.earned[id]; }
   saveWallet(w); renderCoins(true);
+  const had = awards.count; syncDecor();
+  if (awards.count > had) { // a milestone: the new plaque appears with sparkles and the robot that earned it cheers
+    const [x, y] = AWARD_SLOTS[awards.count - 1];
+    for (let i = 0; i < 16; i++) { const a = Math.random() * Math.PI * 2; emit({ kind: 'px', x: x + 4, y: y + 3, vx: Math.cos(a) * 30, vy: Math.sin(a) * 30 - 15, grav: 50, life: 1, color: pick(['#ffd84a', '#fff3b0', '#ffffff']) }); }
+    emit({ kind: 'glyph', ch: '🏆', x: x + 4, y: y - 2, vy: -8, life: 2.5, color: '#ffd84a', size: 1.3 });
+    later(1.5, (tt) => r.say(`🏆 ${AWARD_AT[awards.count - 1]} coins earned — the office got an award!`, tt, { kind: 'self' }));
+  }
   emit({ kind: 'glyph', ch: `+${amt} 🪙`, x: r.x + 4, y: r.y - 50, vy: -12, life: 2.2, color: '#ffd84a', size: 1.1 });
 }
 const POSTER_PRICE = 30;
 const ESPRESSO_PRICE = 60;
-function syncDecor() { const w = loadWallet(), d = w.decor || []; boughtDecor.length = 0; boughtDecor.push(...d); upgrades.espresso = !!(w.up && w.up.espresso); }
+// coins only come from finished turns and only go to the shop, so lifetime earnings = what's left + what was spent
+const AWARD_AT = [100, 250, 500, 1000];
+const lifetimeOf = (w) => w.coins + POSTER_PRICE * (w.decor || []).length + (w.up && w.up.espresso ? ESPRESSO_PRICE : 0);
+const awardsOf = (w) => AWARD_AT.filter((n) => lifetimeOf(w) >= n).length;
+function syncDecor() { const w = loadWallet(), d = w.decor || []; boughtDecor.length = 0; boughtDecor.push(...d); upgrades.espresso = !!(w.up && w.up.espresso); awards.count = awardsOf(w); }
 function renderShop() {
   const box = document.getElementById('shop'); if (!box || box.hidden) return;
   const w = loadWallet(), have = (w.decor || []).length, left = DECOR_SLOTS.length - have;
@@ -60,6 +71,7 @@ function renderShop() {
     <button id="buy-poster" ${left && w.coins >= POSTER_PRICE ? '' : 'disabled'}>${left ? `Buy · ${POSTER_PRICE} 🪙` : 'Walls full'}</button></div>
     <div class="shop-row"><span>☕ Espresso machine <small>pantry upgrade</small></span>
     <button id="buy-espresso" ${!upgrades.espresso && w.coins >= ESPRESSO_PRICE ? '' : 'disabled'}>${upgrades.espresso ? 'Installed ✓' : `Buy · ${ESPRESSO_PRICE} 🪙`}</button></div>
+    <div class="shop-row"><span>🏆 Awards <small>${awardsOf(w)}/${AWARD_AT.length} on the wall</small></span><small>${awardsOf(w) < AWARD_AT.length ? `next at ${AWARD_AT[awardsOf(w)]} earned (${lifetimeOf(w)} so far)` : 'all earned!'}</small></div>
     <div class="shop-note">${left && w.coins < POSTER_PRICE ? `Earn ${POSTER_PRICE - w.coins} more 🪙 by finishing real work.` : 'Coins come from turns your sessions finish.'}</div>`;
 }
 function buyPoster() {

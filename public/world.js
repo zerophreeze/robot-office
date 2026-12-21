@@ -519,6 +519,11 @@ wallDecor.push({ draw: (g) => { blit(g, posters[2], 22 * TS + 1, 18); } });
 const DECOR_SLOTS = [[31 * TS + 4, 152], [33 * TS + 2, 152], [23 * TS + 4, 283], [25 * TS, 283], [15 * TS + 4, 234], [10 * TS + 1, 234]];
 posters.push(poster('#ff9fb8', '#ffffff'), poster('#8fd3ff', '#ffd84a'));
 const boughtDecor = []; // poster style index per filled slot
+// coin milestones reached (lifetime coins earned by real finished turns): small gold plaques in a 2x2 grid on the wall under the air conditioner
+const awards = { count: 0 };
+const AWARD_SLOTS = [[147, 27], [157, 27], [147, 34], [157, 34]];
+const plaque = sprite(8, 6, (g) => { R(g, 0, 0, 8, 6, '#5a3d1e'); R(g, 1, 1, 6, 4, '#fbf3d5'); R(g, 2, 2, 3, 1, '#b9a88a'); R(g, 4, 3, 2, 2, '#ffd84a'); R(g, 5, 4, 1, 1, '#d99a1e'); }); // framed certificate with a gold seal
+wallDecor.push({ draw: (g) => { for (let i = 0; i < Math.min(awards.count, AWARD_SLOTS.length); i++) blit(g, plaque, AWARD_SLOTS[i][0], AWARD_SLOTS[i][1]); } });
 wallDecor.push({ draw: (g) => { boughtDecor.forEach((k, i) => { const sl = DECOR_SLOTS[i]; if (sl) blit(g, posters[k % posters.length], sl[0], sl[1]); }); } });
 // TV in game room
 const tv = { on: false };
