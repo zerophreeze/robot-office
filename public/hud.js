@@ -94,6 +94,14 @@ function noteTransition(r, prev, next) {
 }
 
 // ---------- inbox tray (top bar) + tab title ----------
+// what a finished turn was about, from the server's recap: your request, how long it took, files touched, the reply's first line
+function doneTip(rc) {
+  if (!rc) return '';
+  const ask = rc.lastPrompt || rc.goal, one = (x, n) => { const l = String(x).split('\n').find((y) => y.trim()) || ''; return l.length > n ? l.slice(0, n - 1) + '…' : l; };
+  const took = rc.turnStartTs && rc.turnEndedTs > rc.turnStartTs ? 'took ' + dur(rc.turnEndedTs - rc.turnStartTs) : '';
+  const meta = [took, rc.fileCount ? `${rc.fileCount} file${rc.fileCount > 1 ? 's' : ''} touched` : ''].filter(Boolean).join(' · ');
+  return (ask ? `\nYou asked: ${one(ask, 90)}` : '') + (meta ? `\n${meta[0].toUpperCase() + meta.slice(1)}` : '') + (rc.lastAnswer ? `\nIt said: ${one(rc.lastAnswer, 120)}` : '');
+}
 let lastTray = null;
 function renderTray() {
   const list = attention();
@@ -105,7 +113,8 @@ function renderTray() {
   el.innerHTML = list.length ? list.slice(0, 9).map((a, i) => {
     const b = BADGE[a.k], s = a.r.sess;
     const tip = `${a.r.name} ${b.label}${longWait(a.r) ? ' · waiting ' + dur(Date.now() - a.r.waitSince) : ''}\n“${s.name || s.title || s.project}”${a.k !== 'done' && s.ask ? '\n' + (s.ask.kind === 'question' ? s.ask.questions[0]?.question : `${s.ask.tool}: ${s.ask.what || ''}`) : ''}`;
-    return `<button class="tray-bot k-${a.k} ${a.r.id === selectedId ? 'sel' : ''} ${longWait(a.r) ? 'long' : ''}" data-id="${esc(a.r.id)}" title="${esc(tip)}"><img src="${portrait(a.r)}" alt=""><span class="tb-badge">${b.glyph}</span>${i < 9 ? `<span class="tb-key">${i + 1}</span>` : ''}</button>`;
+    const tipDone = a.k === 'done' ? doneTip(s.recap) : '';
+    return `<button class="tray-bot k-${a.k} ${a.r.id === selectedId ? 'sel' : ''} ${longWait(a.r) ? 'long' : ''}" data-id="${esc(a.r.id)}" title="${esc(tip + tipDone)}"><img src="${portrait(a.r)}" alt=""><span class="tb-badge">${b.glyph}</span>${i < 9 ? `<span class="tb-key">${i + 1}</span>` : ''}</button>`;
   }).join('') + (list.length > 9 ? `<span class="tray-more">+${list.length - 9}</span>` : '') : `<span class="tray-empty">✓ Nothing needs you</span>`;
 }
 $('tray').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) openRobot(b.dataset.id); });

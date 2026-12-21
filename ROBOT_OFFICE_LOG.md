@@ -59,7 +59,7 @@ _Added run 35 after playing the live app:_
 
 _Added run 39 after playing the app:_
 37. ~~DONE run 39~~ [bug] Robots pile onto the same tile: a visitor landing on its friend, and workers that finish together all reporting from one spot.
-38. [clarity] The tray shows "✓" for a finished session, but not which one; hovering a ✓ tray robot should say what it finished.
+38. ~~DONE run 40~~ [clarity] The tray shows "✓" for a finished session, but not which one; hovering a ✓ tray robot should say what it finished.
 39. [office life] At night (after 19:30) the last idle robots switch off desk lamps / monitors as they head to charge.
 40. [tycoon] Coin milestones: the first 100 / 500 coins earn a small framed "Employee of the month" plaque on the wall (real earnings only).
 41. [polish] Workers' report speech bubbles are long; wrap "Done: …" to two lines max with an ellipsis.
@@ -325,3 +325,9 @@ _Added run 39 after playing the app:_
 - **Checked:** `npm test` 8/8. Demo 3 min: 21 report-backs, 0 stacked robots (before: 6 pairs in 2 min); visit check: visitor landed on a free tile. Zoomed screenshot: two workers reporting from separate tiles beside their lead. No errors.
 - **Kept.**
 - **Next 3:** #38 what a ✓ robot finished (clarity), #35 coffee machine (tycoon), #39 lights out at night (office life). Added 5 ideas (#37–#41).
+
+### Run 40 — clarity: hover a ✓ in the tray to see what it finished (idea #38)
+- **Changed:** `hud.js` `doneTip(recap)`. A finished (✓) robot's tray tooltip now adds, from the server's real recap of that turn: "You asked: …" (your last prompt, first line, ≤90 chars), "Took 4m · 3 files touched", and "It said: …" (first line of Claude's last reply, ≤120 chars). Lines are skipped when the data isn't there. Waiting robots' tooltips are unchanged.
+- **Checked:** `npm test` 8/8. Demo: waited for a ✓ tray robot; its tooltip read "Luma-15 finished — your turn / “Dark mode polish” / You asked: Polish dark mode… / Took 1m · 2 files touched / It said: …". Top bar screenshot unchanged; no errors. The tooltip itself is a native browser tooltip, which headless screenshots can't show, so I read its text directly.
+- **Kept.**
+- **Next 3:** #35 coffee machine (tycoon), #39 lights out at night (office life), #41 shorter report bubbles (polish).
