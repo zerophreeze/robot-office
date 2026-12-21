@@ -31,6 +31,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.ok(s, 'session listed');
     const start = s.recap && s.recap.turnStartTs;
     assert.strictEqual(new Date(start).toISOString(), at(10), 'the answered /loop started the latest turn; /model did not');
+    assert.strictEqual(s.recap.lastPrompt, '/loop tidy up', 'the recap shows the command with its arguments: ' + JSON.stringify(s.recap.lastPrompt));
     console.log('ok command-turn');
   } catch (e) { console.error('FAIL', e.message); process.exitCode = 1; }
   finally { server.kill(); fs.rmSync(root, { recursive: true, force: true }); }

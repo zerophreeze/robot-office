@@ -64,6 +64,9 @@ _Added run 39 after playing the app:_
 40. [tycoon] Coin milestones: the first 100 / 500 coins earn a small framed "Employee of the month" plaque on the wall (real earnings only).
 41. [polish] Workers' report speech bubbles are long; wrap "Done: …" to two lines max with an ellipsis.
 
+_Added run 43:_
+42. ~~DONE run 43~~ [clarity] A turn started by a slash command shows only "/loop" in "You last asked" and the history, not which loop or what it was told to do.
+
 ## Runs
 
 ### Run 1 — bug: robots stayed in the office after their session ended
@@ -343,3 +346,10 @@ _Added run 39 after playing the app:_
 - **Checked:** `npm test` 8/8. Demo with night forced: room light levels = workspace/game/billiard/charge 1.6 (robots inside), empty annex 0.2; screenshot shows the empty annex clearly dimmer than the busy workspace; no errors. (It's daytime here, so the live office looks the same until 19:30.)
 - **Kept.**
 - **Next 3:** #41 shorter report bubbles (polish), #40 coin milestone plaque (tycoon), #30 desk plants (tycoon). Next run should be bug/clarity if one turns up (the last two were tycoon + office life).
+
+### Run 43 — clarity: slash-command turns show their arguments (new idea #42)
+- **Found by playing:** opened this session's card in the live office; "You last asked" said just "/loop", which doesn't tell you what the session was asked to do.
+- **Changed:** `server.js`. When a `<command-…>` record starts a turn, the turn's text is now the command plus its `<command-args>` (whitespace collapsed, first 200 chars), e.g. "/loop tidy up", instead of only the command name. This feeds "You last asked", the history/chat tab, the ✓ tray tooltip and the goal of sessions that start with a command. Commands without arguments read as before. `test/command-turn.test.js` gets one more assertion (`recap.lastPrompt === '/loop tidy up'`); existing assertions untouched.
+- **Checked:** `npm test` 8/8 (three times). The new assertion fails on the old server ("/loop") and passes on the new one. Restarted my own server task (needed for a server change: stopped bsrkg5hgt, started bolrr9as9). Live `/api/state`: this session's lastPrompt now starts "/loop Improve Robot Office by ONE small…", the other session's normal prompt is unchanged; the card screenshot shows it wrapped to 3 lines; no errors.
+- **Kept.**
+- **Next 3:** #41 shorter report bubbles (polish), #40 coin milestone plaque (tycoon), #30 desk plants (tycoon). After this: 4 ideas left (#8, #30, #40, #41).

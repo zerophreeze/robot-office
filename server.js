@@ -245,7 +245,10 @@ function applyRecord(s, r) {
     else if (!r.isMeta) { // a slash command (e.g. /loop, a skill) starts a turn only if Claude answers it; local ones (/model, /clear) reply with <local-command-stdout>
       const raw = typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => (x && x.type === 'text' && x.text) || '').join('') : '';
       const t0 = raw.trimStart();
-      if (t0.startsWith('<command-')) { const name = (t0.match(/<command-name>([^<]*)<\/command-name>/) || [])[1]; s.cmdTurn = { ts: ts || Date.now(), text: name ? name.trim() : null }; }
+      if (t0.startsWith('<command-')) { // keep the command and the start of its arguments ("/loop tidy up"), so the recap says which one it was
+        const name = (t0.match(/<command-name>([^<]*)<\/command-name>/) || [])[1], args = ((t0.match(/<command-args>([\s\S]*?)<\/command-args>/) || [])[1] || '').replace(/\s+/g, ' ').trim();
+        s.cmdTurn = { ts: ts || Date.now(), text: name ? name.trim() + (args ? ' ' + (args.length > 200 ? args.slice(0, 199) + '…' : args) : '') : null };
+      }
       else if (t0.startsWith('<local-command')) s.cmdTurn = null;
     }
     if (ts) s.lastEventTs = Math.max(s.lastEventTs, ts);
