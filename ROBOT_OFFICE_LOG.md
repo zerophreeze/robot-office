@@ -72,7 +72,7 @@ _Added run 45 after playing the app:_
 44. [office life] Sub-agents spawned together walk out of the lift in a short single-file line instead of all at once.
 45. [tycoon] Shop item: "Big screen" for the game room TV (bigger screen, robots watching it cheer more), 80 🪙.
 46. [polish] Optional soft typing ticks while robots type (off by default, toggle next to 🔔).
-47. [clarity] Hovering a pod sign that says "waits 3m" shows the question being asked (it's only on the robot/tray today).
+47. ~~DONE run 46~~ [clarity] Hovering a pod sign that says "waits 3m" shows the question being asked (it's only on the robot/tray today).
 
 ## Runs
 
@@ -373,3 +373,9 @@ _Added run 45 after playing the app:_
 - **Checked:** `npm test` 8/8. Demo, 64 samples over 45 s with a fresh render each time: order always correct (needs-you → busy → rest). Without forcing a render, 2 of 40 samples lagged a status change by under a second (the panel refreshes every 0.4–1 s), which is expected. Live office: "~ (home)" (busy) now above "FuelUp-worktrees", which is dimmed (idle ~1 day). Before, FuelUp sorted first alphabetically. Screenshot OK, no errors.
 - **Kept.**
 - **Next 3:** #47 question on pod-sign hover (clarity), #44 sub-agents walk in single file (office life), #45 big screen (tycoon).
+
+### Run 46 — clarity: a waiting pod's sign tooltip shows the question (idea #47)
+- **Changed:** `main.js` pod-sign hover tooltip (from run 30). When the pod's session is waiting on you, the tooltip adds the real ask in amber under the name/project/time line: "❓ <first question>" or "❗ <Tool>: <what>" (same text the tray uses), wrapped to 2 lines. Other signs are unchanged.
+- **Checked:** `npm test` 8/8. Demo: waited for a waiting pod (Luma-15, question), hovered its sign with a real mousemove: tooltip read "Dark mode polish / ml-pipeline · waits <1m · 2 robots / ❓ Which approach do you prefer for the cache?"; zoomed screenshot fine; no errors.
+- **Kept.**
+- **Next 3:** #44 sub-agents walk in single file (office life), #45 big screen (tycoon), #46 typing ticks (polish).

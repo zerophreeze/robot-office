@@ -602,11 +602,16 @@ function drawOverlayInner(t) {
       const team = [...robots.values()].filter((r) => !r.gone && teamOf(r) === hit.pod.project).length;
       const line2 = [hit.lead && hit.lead.sess.project || hit.pod.label, hit.since && hit.since.text, team > 1 ? `${team} robots` : null].filter(Boolean).join(' · ');
       const w1 = Math.max(...lines.map((l) => c.measureText(l).width)); c.font = `500 ${nf2}px ${PIX}`; const w2 = c.measureText(line2).width;
-      const w = Math.max(w1, w2) + 18, h = lines.length * nf * 1.25 + nf2 * 1.4 + 8;
+      // waiting on you: the actual question / permission, so you can tell from the sign what it wants
+      const ask = hit.lead && hit.lead.status === 'waiting' && hit.lead.sess.ask;
+      const askText = ask ? (ask.kind === 'question' ? '❓ ' + (ask.questions?.[0]?.question || 'Has a question') : `❗ ${ask.tool || 'Permission'}: ${ask.what || ''}`) : '';
+      const askLines = askText ? wrapText(c, askText, 300, 2) : [], w3 = askLines.length ? Math.max(...askLines.map((l) => c.measureText(l).width)) : 0;
+      const w = Math.max(w1, w2, w3) + 18, h = lines.length * nf * 1.25 + nf2 * 1.4 + 8 + askLines.length * nf2 * 1.3 + (askLines.length ? 4 : 0);
       const bx = clampBox(hit.x + hit.w / 2 - w / 2, w, cam.w), by = clampBox(hit.y - h - 6, h, cam.h);
       pixBox(c, bx, by, w, h, { u, grad: ['#33449a', '#18225a'], border: '#d9a46c' });
       c.font = `600 ${nf}px ${PIX}`; c.fillStyle = '#fff6e0'; lines.forEach((l, i) => c.fillText(l, bx + w / 2, by + 5 + nf * 1.25 * (i + 0.5)));
       c.font = `500 ${nf2}px ${PIX}`; c.fillStyle = hit.since ? hit.since.color : '#b9c0d4'; c.fillText(line2, bx + w / 2, by + 5 + lines.length * nf * 1.25 + nf2 * 0.6);
+      c.fillStyle = '#ffd08a'; askLines.forEach((l, i) => c.fillText(l, bx + w / 2, by + 9 + lines.length * nf * 1.25 + nf2 * 1.4 + nf2 * 1.3 * (i + 0.5)));
     }
   }
 }
