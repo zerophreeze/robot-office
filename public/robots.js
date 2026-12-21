@@ -353,9 +353,14 @@ class Robot {
     const d = this.desk; if (d) this.slideTo(d.ax * TS + 8, d.ay * TS + 12, then); else then();
   }
 
+  // walkable tiles at these offsets around robot o that nobody else stands on or is walking to (o included), so robots never pile onto one spot
+  tilesBeside(o, offs) {
+    const [px, py] = o.tile(), taken = new Set();
+    for (const r of robots.values()) if (r !== this && !r.gone) { taken.add(r.tile().join()); const end = r.state === 'walk' && r.path && r.path[r.path.length - 1]; if (end) taken.add(end.join()); }
+    return offs.map(([a, b]) => [px + a, py + b]).filter(([a, b]) => walkable(a, b) && !taken.has(a + ',' + b));
+  }
   visit(friend) {
-    const [px, py] = friend.tile();
-    const cands = [[0, 1], [1, 0], [-1, 0], [1, 1], [-1, 1], [0, -1], [0, 2], [2, 0], [-2, 0]].map(([a, b]) => [px + a, py + b]).filter(([a, b]) => walkable(a, b) && !spots.some((s) => s.ax === a && s.ay === b && s.occupant));
+    const cands = this.tilesBeside(friend, [[0, 1], [1, 0], [-1, 0], [1, 1], [-1, 1], [0, -1], [0, 2], [2, 0], [-2, 0]]).filter(([a, b]) => !spots.some((s) => s.ax === a && s.ay === b && s.occupant));
     if (!cands.length) { this.wander(); return; }
     const [tx, ty] = cands[0]; this.visiting = friend;
     this.walkTo(tx, ty, () => {
@@ -380,9 +385,8 @@ class Robot {
     this.mode = 'report';
     const p = robots.get(this.parentId);
     if (!p || p.dead || p.alpha < 1) { this.leaving = true; this.decide(t); return; }
-    const [px, py] = p.tile();
-    const cands = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [0, 2], [2, 0], [-2, 0]].map(([a, b]) => [px + a, py + b]).filter(([a, b]) => walkable(a, b));
-    const [tx, ty] = cands[0] || [px, py];
+    const [px, py] = p.tile(), offs = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [0, 2], [2, 0], [-2, 0], [1, 2], [-1, 2], [2, 1], [-2, 1]];
+    const [tx, ty] = this.tilesBeside(p, offs)[0] || offs.map(([a, b]) => [px + a, py + b]).find(([a, b]) => walkable(a, b)) || [px, py];
     this.walkTo(tx, ty, () => {
       const tt = now(); this.state = 'act'; this.activity = 'report'; this.timer = 6.5; this.actT = 0; this.nextFx = 99; this.faceToward(p);
       if (!p.sitting && !p.busy) p.faceToward(this);

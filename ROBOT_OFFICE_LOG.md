@@ -57,6 +57,13 @@ _Added run 35 after playing the live app:_
 35. [tycoon] Shop item #2: upgrade the pantry coffee machine (fancier mug + steam on coffee breaks), 60 🪙.
 36. ~~DONE run 38~~ [polish] Pod signs: very long times read "idle 1d" instead of "idle 22h"+.
 
+_Added run 39 after playing the app:_
+37. ~~DONE run 39~~ [bug] Robots pile onto the same tile: a visitor landing on its friend, and workers that finish together all reporting from one spot.
+38. [clarity] The tray shows "✓" for a finished session, but not which one; hovering a ✓ tray robot should say what it finished.
+39. [office life] At night (after 19:30) the last idle robots switch off desk lamps / monitors as they head to charge.
+40. [tycoon] Coin milestones: the first 100 / 500 coins earn a small framed "Employee of the month" plaque on the wall (real earnings only).
+41. [polish] Workers' report speech bubbles are long; wrap "Done: …" to two lines max with an ellipsis.
+
 ## Runs
 
 ### Run 1 — bug: robots stayed in the office after their session ended
@@ -310,3 +317,11 @@ _Added run 35 after playing the live app:_
 - **Checked:** `npm test` 8/8. Printed samples: 59m→59m, 85m→1h25m, 125m→2h05m, 599m→9h59m, 600m→10h, 1440m→1d, 4500m→3d. Live office: signs render "busy <1m" and "idle 23h" (Gizmo-19, about to roll over to 1d); screenshot fine; no errors.
 - **Kept.**
 - **Next 3:** #35 coffee machine upgrade (tycoon), #30 desk plants (tycoon), #8 labels cropped (polish). Only 3 left → next run plays the app and adds 5 ideas, bug/clarity first (the last two runs were office life + polish).
+
+### Run 39 — bug: robots no longer pile onto one tile (new idea #37)
+- **Found by playing:** 2-min demo hunt (stuck walking, waiting robots not seated, duplicates, off-map, stacked robots) → one stacked pair: Beep-40 "visiting" Juno-26 landed on Juno's own tile at the sink. A second run caught 6 pairs of finished workers stacked while reporting back to the same lead at the same time.
+- **Cause:** `visit` only skipped tiles with an occupied furniture spot, and `goReport` always took the first walkable tile below the lead, so every worker picked the same tile.
+- **Changed:** `robots.js` new `tilesBeside(o, offs)`: walkable tiles around a robot that no other robot is standing on or walking to. Used by `visit` (plus the old spot check) and `goReport` (4 more offsets; if all are taken it falls back to the old first-walkable tile so a worker always reports).
+- **Checked:** `npm test` 8/8. Demo 3 min: 21 report-backs, 0 stacked robots (before: 6 pairs in 2 min); visit check: visitor landed on a free tile. Zoomed screenshot: two workers reporting from separate tiles beside their lead. No errors.
+- **Kept.**
+- **Next 3:** #38 what a ✓ robot finished (clarity), #35 coffee machine (tycoon), #39 lights out at night (office life). Added 5 ideas (#37–#41).
