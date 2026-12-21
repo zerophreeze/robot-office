@@ -599,18 +599,20 @@ function portrait(r) {
   drawRobot(g, { ...r, id: r.id, pal: r.pal, variant: r.variant, x: 13, y: 39, face: 'down', sitting: false, state: 'idle', moving: false, alpha: 1, status: 'idle', drones: [], carry: null, item: null, desk: null }, 0.5);
   const url = withOutline(c).toDataURL(); portraits.set(pk, url); return url;
 }
+// the session's real current step; while the robot is still walking to its seat it gets a 🚶 in front instead of hiding the step behind "Heading to desk…"
+const stepText = (r) => (r.sess.tool ? `${PRETTY[r.sess.tool] || r.sess.tool}${r.sess.detail ? ' — ' + r.sess.detail : ''}` : '');
 function doingText(r) {
   if (r.gone || (r.leaving && r.mode === 'leave')) return 'Clocking out';
   const lap = r.desk?.laptop && r.state === 'work' ? `💻 ${ROOMS[r.desk.room]?.name} · ` : '';
   if (r.isWorker) {
     if (r.status === 'done') return r.state === 'act' && r.activity === 'report' ? 'Reporting back to ' + (robots.get(r.parentId)?.name || 'manager') : 'Finished — heading to report';
-    if (r.state !== 'work') return r.desk?.laptop ? `Grabbing a laptop seat · ${ROOMS[r.desk.room]?.name}` : 'Heading to a desk…';
+    if (r.state !== 'work') return r.status === 'working' && stepText(r) ? '🚶 ' + stepText(r) : r.desk?.laptop ? `Grabbing a laptop seat · ${ROOMS[r.desk.room]?.name}` : 'Heading to a desk…';
     if (r.status === 'waiting') return 'Waiting for input';
     return lap + `${PRETTY[r.sess.tool] || r.sess.tool || 'Working'}${r.sess.detail ? ' — ' + r.sess.detail : ''}`;
   }
   if (r.status === 'waiting') return 'Waiting for your input';
   if (r.status === 'working') {
-    if (r.state !== 'work') return r.desk?.laptop ? `Grabbing a laptop seat · ${ROOMS[r.desk.room]?.name}` : 'Heading to desk…';
+    if (r.state !== 'work') return stepText(r) ? '🚶 ' + stepText(r) : r.desk?.laptop ? `Grabbing a laptop seat · ${ROOMS[r.desk.room]?.name}` : 'Heading to desk…';
     const tool = PRETTY[r.sess.tool] || r.sess.tool || 'Working';
     return lap + `${tool}${r.sess.detail ? ' — ' + r.sess.detail : ''}`;
   }

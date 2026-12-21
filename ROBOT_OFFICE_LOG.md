@@ -47,6 +47,9 @@ _Added run 29 after playing the demo:_
 29. ~~DONE run 30~~ [clarity] Hovering a pod sign shows the full session name and project (signs are often cut off: "Pixel-agents-style robot offi…").
 30. [tycoon] Second shop item: a desk plant on a robot's own desk (doesn't block walkways), bought per pod.
 
+_Added run 33:_
+31. ~~DONE run 33~~ [clarity] While a working robot walks to its desk, its card/plate says only "Heading to desk…" and hides the session's real current step.
+
 ## Runs
 
 ### Run 1 — bug: robots stayed in the office after their session ended
@@ -262,3 +265,10 @@ _Added run 29 after playing the demo:_
 - **Checked:** `npm test` 8/8. Demo: two turns finished → Juno-26 "🪙 5", Moxie-27 "🪙 5", total 10 = sum. Panel crop with every lead given 12: chip sits after the session name in gold, workers have none. Live page: loads, no errors (the headless browser has its own empty coin save).
 - **Kept.**
 - **Next 3:** play the app for bug/clarity ideas (runs 31–32 were office life + tycoon, so run 33 must be bug or clarity), #30 desk plants (tycoon), #16 black bands at Fit (polish).
+
+### Run 33 — clarity: show the real step while a robot walks to its desk (new idea #31)
+- **Played the app first:** 2 min demo with wider checks (idle robots stuck at desks >12 s, orphan workers >40 s, desk owned by someone else, working without a desk, done workers not reporting >20 s) → none, no errors. Live: the 2 running Claude processes match the 2 robots exactly (both live, no leftovers). No bug found, so I went for clarity.
+- **Changed:** `main.js` `doingText`. A working robot (lead or worker) that hasn't reached its seat yet now shows its session's real current step with a walking icon, e.g. "🚶 Edit — App.tsx", in the side-panel card, hover plate, inspector and banner. "Heading to desk…" / laptop text only shows when no step is known yet. Every turn starts with this walk, so the "on what" was hidden for the first few seconds of each turn.
+- **Checked:** `npm test` 8/8. Demo, first 3 s after load: 2 walking working robots → "🚶 WebFetch — docs.python.org", "🚶 Edit — App.tsx"; none still showing "Heading to desk…"; panel crop shows both. No errors.
+- **Kept.**
+- **Next 3:** #30 desk plants (tycoon), #16 black bands at Fit (polish), #8 labels cropped (polish). Only 3 left → next run plays the app and adds 5 ideas.
