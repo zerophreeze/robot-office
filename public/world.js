@@ -821,8 +821,13 @@ addStatic(1, 16, 4, 1, sprite(64, 24, (g) => {
 }));
 const coffeeBody = sprite(16, 20, (g) => { R(g, 0, 0, 16, 20, '#2b303f'); R(g, 0, 0, 16, 1, '#4b5266'); R(g, 1, 1, 14, 5, '#3a4152'); R(g, 3, 2, 6, 2, '#62e6ff'); R(g, 4, 8, 8, 7, '#141926'); R(g, 3, 16, 10, 2, '#1d2131'); });
 const microBody = sprite(22, 13, (g) => { R(g, 0, 0, 22, 13, '#c9cfd9'); R(g, 0, 0, 22, 1, '#e8ecf2'); R(g, 17, 3, 3, 1, '#2b303f'); R(g, 17, 6, 3, 3, '#7d8596'); R(g, 0, 12, 22, 1, '#9aa3b5'); });
+// bought in the coin shop: chrome espresso machine with a gold trim and a pressure gauge
+const upgrades = { espresso: false };
+const espressoBody = sprite(16, 20, (g) => { R(g, 0, 0, 16, 20, '#8d96a8'); R(g, 0, 0, 16, 1, '#ffd84a'); R(g, 0, 1, 1, 19, '#c3cad8'); R(g, 15, 1, 1, 19, '#5b6275'); R(g, 1, 1, 14, 5, '#b8c0cf'); R(g, 1, 6, 14, 1, '#ffd84a');
+  R(g, 2, 2, 4, 3, '#2b303f'); R(g, 3, 3, 2, 1, '#e6ebf5'); R(g, 4, 3, 1, 1, '#e74c3c'); R(g, 10, 2, 4, 3, '#62e6ff'); R(g, 4, 8, 8, 7, '#141926'); R(g, 6, 7, 4, 2, '#5b6275'); R(g, 2, 16, 12, 2, '#5b6275'); R(g, 2, 16, 12, 1, '#c3cad8'); });
 addDynamic(16 * TS + 8, (g, t) => { // coffee machine + microwave
-  const px = 1 * TS + 6, py = 16 * TS - 14; blit(g, coffeeBody, px, py);
+  const px = 1 * TS + 6, py = 16 * TS - 14; blit(g, upgrades.espresso ? espressoBody : coffeeBody, px, py);
+  if (upgrades.espresso) for (const cx of [px + 2, px + 10]) { R(g, cx, py - 3, 4, 3, '#f4f4f4'); R(g, cx, py - 3, 4, 1, '#ffffff'); R(g, cx + 4, py - 2, 1, 1, '#c3cad8'); } // cups warming on top
   R(g, px + 6, py + 13, 4, 3, '#f4f4f4'); R(g, px + 12, py + 2, 2, 2, pantry.coffee > 0 ? '#7dff9a' : '#e74c3c');
   if (pantry.coffee > 0) { for (let i = 0; i < 3; i++) { const k = (t * 1.5 + i * 0.33) % 1; R(g, px + 7 + Math.sin(k * 6 + i) * 2, py + 10 - k * 14, 1, 1, `rgba(255,255,255,${0.7 - k * 0.7})`); } R(g, px + 7, py + 9, 1, 4, '#6b3e1f'); }
   const mx = 1 * TS + 42, my = 16 * TS - 12; blit(g, microBody, mx, my);

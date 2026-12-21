@@ -310,6 +310,7 @@ class Robot {
 
   startActivity(s, t) {
     this.state = 'act'; this.activity = s.kind; this.item = s.item; this.sitting = s.sit; this.face = s.face; this.lastKind = s.kind;
+    if (s.kind === 'coffee' && upgrades.espresso && Math.random() < 0.35) later(1.2, (tt) => { if (this.activity === 'coffee' && !(this.speech && this.speech.until > tt)) this.say(pick(['Ooh, real espresso ☕', 'Best upgrade ever.', 'Double shot, please!', 'Smells like productivity.']), tt, { kind: 'self' }); });
     let d = rnd(12, 26);
     if (QUICK.has(s.kind)) d = rnd(5, 9);
     if (s.kind === 'charge') d = rnd(20, 40); if (s.kind === 'nap') d = rnd(20, 45); if (s.kind === 'tv' || s.kind === 'pool') d = rnd(18, 35);

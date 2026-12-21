@@ -54,7 +54,7 @@ _Added run 35 after playing the live app:_
 32. ~~DONE run 35~~ [clarity] Hovering/selecting a robot highlights its whole team (lead + workers), so you can see who belongs to whom without reading the panel.
 33. ~~DONE run 36~~ [clarity] Press "?" for a small help card (N, 1–9, R, F, Esc, double-click to follow, coin shop): the hint bar fades after a few seconds.
 34. ~~DONE run 37~~ [office life] When a robot gets a question for you, robots on break nearby glance toward it for a moment.
-35. [tycoon] Shop item #2: upgrade the pantry coffee machine (fancier mug + steam on coffee breaks), 60 🪙.
+35. ~~DONE run 41~~ [tycoon] Shop item #2: upgrade the pantry coffee machine (fancier mug + steam on coffee breaks), 60 🪙.
 36. ~~DONE run 38~~ [polish] Pod signs: very long times read "idle 1d" instead of "idle 22h"+.
 
 _Added run 39 after playing the app:_
@@ -331,3 +331,9 @@ _Added run 39 after playing the app:_
 - **Checked:** `npm test` 8/8. Demo: waited for a ✓ tray robot; its tooltip read "Luma-15 finished — your turn / “Dark mode polish” / You asked: Polish dark mode… / Took 1m · 2 files touched / It said: …". Top bar screenshot unchanged; no errors. The tooltip itself is a native browser tooltip, which headless screenshots can't show, so I read its text directly.
 - **Kept.**
 - **Next 3:** #35 coffee machine (tycoon), #39 lights out at night (office life), #41 shorter report bubbles (polish).
+
+### Run 41 — tycoon: espresso machine upgrade in the shop (idea #35)
+- **Changed:** `hud.js`: a second shop row "☕ Espresso machine · pantry upgrade" for 60 🪙 (`ESPRESSO_PRICE`), saved as `w.up.espresso` in the same `ro-coins` wallet (old saves without `up` still load). Buying it spends the coins, sparkles at the machine and pans the camera there; the button then reads "Installed ✓". `world.js`: `upgrades` flag + `espressoBody` sprite: chrome body with a gold top edge, a pressure gauge and two white cups warming on top. Only the top of the machine shows above the counter, so the difference is drawn there. `robots.js`: a robot starting a coffee break at the upgraded machine sometimes says "Ooh, real espresso ☕" / "Double shot, please!". `index.html`: shop buttons stay on one line. Price, colours and lines are my choices.
+- **Checked:** `npm test` 8/8. Demo (wallet not saved): 100 → buy → 40 coins, button "Installed ✓" and disabled, second click charges nothing. Zoomed before/after screenshots of the pantry show the plain dark machine vs the chrome one with gold top and cups. Shop at 45 coins: poster buyable, espresso greyed out, buttons on one line. Live page loads with your saved wallet (espresso off), no errors. Your real coins were not touched.
+- **Kept.**
+- **Next 3:** #39 lights out at night (office life), #41 shorter report bubbles (polish), #40 coin milestone plaque (tycoon).
