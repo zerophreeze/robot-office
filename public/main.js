@@ -309,7 +309,7 @@ function frame() {
   if (fr && !fr.gone) camTarget(cam.tz, fr.x, fr.y - 16, cam.w / 2, cam.h / 2); else followId = null;
   easeCam(dt); updateCam();
   ctx.setTransform(cam.dpr, 0, 0, cam.dpr, 0, 0);
-  ctx.fillStyle = '#0b0e1a'; ctx.fillRect(0, 0, cam.w, cam.h);
+  drawGrounds();
   // crisp pixels when magnifying; smooth filtering when the 2x world is shown smaller than 1:1
   // nearest-neighbour when zoomed in (crisp pixels); cheap bilinear for in-between scales; 'high' only for strong downscales (it's ~10x slower)
   const kScale = cam.s * cam.dpr / RES;
@@ -317,6 +317,22 @@ function frame() {
   ctx.drawImage(world, 0, 0, Math.ceil(camVW * RES), HPX * RES, cam.ox, cam.oy, Math.ceil(camVW * RES) / RES * cam.s, HPX * cam.s);
   drawOverlay(t);
   requestAnimationFrame(frame);
+}
+// the lot around the building: dim pixel grass that pans/zooms with the office (no flat black bands at Fit), darker at night
+const groundPat = {};
+function groundTile(night) {
+  const g = document.createElement('canvas'); g.width = g.height = 32; const x = g.getContext('2d');
+  const [base, a, b] = night ? ['#101820', '#14202a', '#0c131a'] : ['#1f3226', '#25392c', '#1a2b20'];
+  x.fillStyle = base; x.fillRect(0, 0, 32, 32);
+  for (const [px, py, c] of [[3, 5, a], [4, 4, a], [5, 5, a], [19, 11, a], [20, 10, a], [11, 22, b], [12, 21, b], [27, 26, a], [28, 25, a], [24, 3, b], [7, 15, b]]) { x.fillStyle = c; x.fillRect(px, py, 1, 1); }
+  return g;
+}
+function drawGrounds() {
+  const night = skyColors().night, k = night ? 'n' : 'd';
+  if (!groundPat[k]) groundPat[k] = ctx.createPattern(groundTile(night), 'repeat');
+  const pat = groundPat[k]; pat.setTransform(new DOMMatrix().translateSelf(cam.ox, cam.oy).scaleSelf(cam.s)); // one grass pixel = one art pixel
+  ctx.imageSmoothingEnabled = false; ctx.fillStyle = pat; ctx.fillRect(0, 0, cam.w, cam.h);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(cam.ox + 3 * cam.s, cam.oy + 4 * cam.s, camVW * cam.s, HPX * cam.s); // the building's shadow on the lot
 }
 function ring(g, r, t) { // chunky selection marker: pulsing pixel ellipse + bouncing arrow
   const sel = r.id === selectedId, c = sel ? '#62e6ff' : '#ffffff', p = Math.sin(t * 5);

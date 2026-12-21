@@ -25,7 +25,7 @@
 
 _Added run 18 after playing the app:_
 15. ~~DONE run 18~~ [clarity] On page load (or after a server restart) every robot walked in from the elevator, so for ~10 s even working ones read "Heading to desk…". Start them where they really are.
-16. [polish] With the annex open, "Fit" leaves black bands above and below the office; fill them (e.g. a dim backdrop) or fit tighter.
+16. ~~DONE run 34~~ [polish] With the annex open, "Fit" leaves black bands above and below the office; fill them (e.g. a dim backdrop) or fit tighter.
 17. ~~DONE run 19~~ [clarity] Zoomed out with the annex open, pod signs and status tags get too small to read; keep a minimum readable size.
 18. ~~checked run 20: already works~~ [office life] When a session starts a sub-agent, the lead turns to the new worker and hands it the real task in a speech bubble ("Can you map the auth module?").
 19. ~~DONE run 20~~ [office life] At night (your local clock) the lights dim and idle robots favour the charging bay and naps.
@@ -272,3 +272,9 @@ _Added run 33:_
 - **Checked:** `npm test` 8/8. Demo, first 3 s after load: 2 walking working robots → "🚶 WebFetch — docs.python.org", "🚶 Edit — App.tsx"; none still showing "Heading to desk…"; panel crop shows both. No errors.
 - **Kept.**
 - **Next 3:** #30 desk plants (tycoon), #16 black bands at Fit (polish), #8 labels cropped (polish). Only 3 left → next run plays the app and adds 5 ideas.
+
+### Run 34 — polish: a grass lot instead of black bands (idea #16)
+- **Changed:** `main.js`. The screen around the building used to be cleared to flat near-black, which showed as empty bands above and below the office at Fit once the annex widened it. It's now a dim pixel-grass lot (32 px repeating tile with sparse tufts) that pans and zooms with the office, one grass pixel per art pixel and no smoothing. Darker blue-green at night (same `skyColors()` clock as the windows). The building casts a soft offset shadow onto it. Colours are kept very dark so the office stays the focus (my choice).
+- **Checked:** `npm test` 8/8. Demo with the annex open (`?annex=2`) at Fit (s=1.67): bands are now dark grass with the building's shadow along the bottom edge; office, labels and panels unchanged; 60 fps; no errors.
+- **Kept.**
+- **Ideas left:** #8 labels cropped (polish), #30 desk plants (tycoon). Fewer than 3 → next run plays the app and adds 5 ideas (bug/clarity first).
