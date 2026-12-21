@@ -55,7 +55,7 @@ _Added run 35 after playing the live app:_
 33. ~~DONE run 36~~ [clarity] Press "?" for a small help card (N, 1–9, R, F, Esc, double-click to follow, coin shop): the hint bar fades after a few seconds.
 34. ~~DONE run 37~~ [office life] When a robot gets a question for you, robots on break nearby glance toward it for a moment.
 35. [tycoon] Shop item #2: upgrade the pantry coffee machine (fancier mug + steam on coffee breaks), 60 🪙.
-36. [polish] Pod signs: very long times read "idle 1d" instead of "idle 22h"+.
+36. ~~DONE run 38~~ [polish] Pod signs: very long times read "idle 1d" instead of "idle 22h"+.
 
 ## Runs
 
@@ -304,3 +304,9 @@ _Added run 35 after playing the live app:_
 - **Checked:** `npm test` 8/8. 90 s demo: glanceAt fired for 3 real waiting transitions, no errors; a matched case had Beep-40, having a drink, turn right toward Luma-15 91 px away (correct direction). Zoomed screenshot shows the 👀 rising over the robot on break.
 - **Kept.**
 - **Next 3:** #36 "idle 1d" signs (polish), #35 coffee machine upgrade (tycoon), #30 desk plants (tycoon). After this: 4 ideas left (#8, #30, #35, #36).
+
+### Run 38 — polish: readable long times on signs (idea #36)
+- **Changed:** `main.js` `dur` (pod signs "busy/idle/waits", the red long-wait timer, tray tooltips) now gives `<1m · 42m · 1h25m · 14h · 3d`: minutes are kept under 10 h, so a long turn's sign changes more often than once an hour, and anything ≥24 h shows days. `ago` (panel "since" text) gains "Nd ago" after 24 h. Format is my choice.
+- **Checked:** `npm test` 8/8. Printed samples: 59m→59m, 85m→1h25m, 125m→2h05m, 599m→9h59m, 600m→10h, 1440m→1d, 4500m→3d. Live office: signs render "busy <1m" and "idle 23h" (Gizmo-19, about to roll over to 1d); screenshot fine; no errors.
+- **Kept.**
+- **Next 3:** #35 coffee machine upgrade (tycoon), #30 desk plants (tycoon), #8 labels cropped (polish). Only 3 left → next run plays the app and adds 5 ideas, bug/clarity first (the last two runs were office life + polish).

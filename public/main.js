@@ -354,7 +354,8 @@ function wrapText(c, text, maxW, maxLines) {
   return lines.map((l) => fitText(c, l, maxW));
 }
 // "busy 3m" / "idle 12m" / "waits 2m" for a pod sign, from real session timestamps
-const dur = (ms) => { const m = Math.floor(ms / 60000); return m < 1 ? '<1m' : m < 60 ? m + 'm' : Math.floor(m / 60) + 'h'; };
+// short durations for signs/badges: <1m · 42m · 1h25m (under 10h) · 14h · 3d
+const dur = (ms) => { const m = Math.floor(ms / 60000), h = Math.floor(m / 60); return m < 1 ? '<1m' : m < 60 ? m + 'm' : h < 10 ? h + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') + 'm' : '') : h < 24 ? h + 'h' : Math.floor(h / 24) + 'd'; };
 function podSince(r) {
   const rc = r.sess.recap || {}, now = Date.now();
   if (r.status === 'waiting') return { text: r.waitSince ? 'waits ' + dur(now - r.waitSince) : 'waits', color: '#ffb347' };
@@ -613,7 +614,7 @@ function drawOverlayInner(t) {
 // ---------------- HUD / side panel ----------------
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-const ago = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)}m ago` : `${Math.floor(s / 3600)}h ago`; };
+const ago = (ms) => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.floor(s / 60)}m ago` : s < 86400 ? `${Math.floor(s / 3600)}h ago` : `${Math.floor(s / 86400)}d ago`; };
 const portraits = new Map();
 const lvChip = (r, worker) => { const v = r.sess.level; return v && !worker ? ` <span class="lv l${v.level}" title="${v.next ? `${v.xp} / ${v.next} XP to level ${v.level + 1} (active work, steps, files, workers)` : `${v.xp} XP · max level`}">Lv ${v.level}</span>` : ''; };
 function portrait(r) {
