@@ -80,7 +80,7 @@ _Added run 49:_
 _Added run 50 (played the app; 3 ideas were left):_
 49. ~~DONE run 50~~ [office life] Lunch hour: 12:00–13:30 your clock, breaks drift to the pantry.
 50. [office life] Going home: a robot whose session ended waves 👋 to teammates still at their desks before taking the lift.
-51. [clarity] Hovering an empty desk that a robot just left shows "Atom-62 worked here · last: Edit server.js · 5m ago".
+51. ~~DONE run 51~~ [clarity] Hovering an empty desk that a robot just left shows "Atom-62 worked here · last: Edit server.js · 5m ago".
 52. [tycoon] Shop shows "earned today" next to the lifetime total, so you see what today's real work paid.
 53. [polish] Speech bubbles from robots far off-screen are skipped, and bubbles fade instead of popping out.
 
@@ -415,3 +415,9 @@ _Added run 50 (played the app; 3 ideas were left):_
 - **Checked:** `npm test` 8/8. 3000 `chooseSpot` draws in demo: pantry 7% → 24% (eating 4% → 19%), games 28% → 13% with lunch forced on. With lunch forced on in demo, 2 robots were at the pantry within 96 s; screenshot shows one eating at the table and one at the microwave. No errors. Live it switches on by itself at noon.
 - **Kept.**
 - **Next 3:** next run must be bug/clarity (runs 48–50 were tycoon, clarity, office life; 49 broke the streak so polish/tycoon are allowed, but #51 clarity ranks first). #51 desk "worked here" tooltip (clarity), #46 typing ticks (polish), #50 going-home wave (office life).
+
+### Run 51 — clarity: empty desks remember who worked there (idea #51)
+- **Changed:** `robots.js` `releaseDesk` records `desk.lastUser` (robot name, colour, worker or not, its task/session name, time) when a robot leaves a pod desk (finished sub-agents, ended sessions; laptops excluded). `main.js`: hovering an empty desk within 30 min shows a small box: "↳ Rivet-67 worked here / “Profile the slow endpoint” / left 8s ago". Only real departures, nothing invented. I dropped the "last: Edit server.js" line from the idea because the last tool is cleared when a robot finishes, so it would usually be blank. 30 min, colours and wording are my choices.
+- **Checked:** `npm test` 8/8. Demo: a real departure was recorded (Bolt-72, worker, "Review the diff for bugs"). In demo a new worker takes a freed desk within a second, so for the screenshot I copied a real record onto a desk in an empty pod and hovered it with a real mouse event: box drawn above the desk, readable, no errors. Live page loads with Atom-62 and Gizmo-19, no errors.
+- **Kept.**
+- **Next 3:** #46 typing ticks (polish), #50 going-home wave (office life), #52 "earned today" (tycoon).

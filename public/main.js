@@ -614,6 +614,21 @@ function drawOverlayInner(t) {
       c.font = `500 ${nf2}px ${PIX}`; c.fillStyle = hit.since ? hit.since.color : '#b9c0d4'; c.fillText(line2, bx + w / 2, by + 5 + lines.length * nf * 1.25 + nf2 * 0.6);
       c.fillStyle = '#ffd08a'; askLines.forEach((l, i) => c.fillText(l, bx + w / 2, by + 9 + lines.length * nf * 1.25 + nf2 * 1.4 + nf2 * 1.3 * (i + 0.5)));
     }
+    // empty desk hover: who worked here last and on what (only real departures, kept 30 min)
+    const [wx, wy] = mouseWorld;
+    const d = !hit && desks.find((k) => !k.occupant && k.lastUser && Date.now() - k.lastUser.at < 30 * 60e3 && wx >= k.x * TS && wx < k.x * TS + 32 && wy >= k.y * TS - 18 && wy < (k.y + 1) * TS + 12);
+    if (d) {
+      const L = d.lastUser, nf = 13, nf2 = 12; c.font = `600 ${nf}px ${PIX}`;
+      const head = `${L.worker ? '↳ ' : ''}${L.name} worked here`, w1 = c.measureText(head).width;
+      c.font = `500 ${nf2}px ${PIX}`; const task = L.task ? wrapText(c, '“' + L.task + '”', 280, 2) : [], when = 'left ' + ago(L.at);
+      const w = Math.max(w1, c.measureText(when).width, ...task.map((l) => c.measureText(l).width)) + 18, h = nf * 1.4 + (task.length + 1) * nf2 * 1.3 + 8;
+      const [sx, sy] = toScreen(d.x * TS + 16, d.y * TS - 18);
+      const bx = clampBox(sx - w / 2, w, cam.w), by = clampBox(sy - h - 4, h, cam.h);
+      pixBox(c, bx, by, w, h, { u, grad: ['#2a3150', '#161b30'], border: '#8a93b8' });
+      c.font = `600 ${nf}px ${PIX}`; c.fillStyle = `hsl(${L.hue},70%,78%)`; c.fillText(head, bx + w / 2, by + 5 + nf * 0.7);
+      c.font = `500 ${nf2}px ${PIX}`; c.fillStyle = '#dfe6ff'; task.forEach((l, i) => c.fillText(l, bx + w / 2, by + 5 + nf * 1.4 + nf2 * 1.3 * (i + 0.5)));
+      c.fillStyle = '#9aa3c4'; c.fillText(when, bx + w / 2, by + 5 + nf * 1.4 + nf2 * 1.3 * (task.length + 0.5));
+    }
   }
 }
 

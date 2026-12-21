@@ -129,6 +129,7 @@ function releaseDesk(robot) {
   if (d.occupant === robot) d.occupant = null;
   if (d.spot && d.spot.occupant === robot) d.spot.occupant = null;
   d.screen = 'off'; robot.desk = null;
+  if (!d.laptop && robot.sess) d.lastUser = { name: robot.name, hue: robot.hue, worker: robot.isWorker, task: robot.isWorker ? (robot.sess.title || robot.sess.detail || '') : (robot.sess.name || robot.sess.title || robot.sess.project || ''), at: Date.now() }; // hover the empty desk: who was here
   if (d.pod && !d.pod.desks.some((x) => x.occupant)) { d.pod.project = null; d.pod.label = null; }
 }
 
