@@ -42,7 +42,7 @@ _Added run 27:_
 
 _Added run 29 after playing the demo:_
 26. ~~DONE run 29~~ [clarity] Speech bubbles of neighbours talking at once overlap (a lead's "@Worker task" and the worker's reply land on top of each other): 14% of samples.
-27. [tycoon] Each session's card shows the coins its finished turns have earned ("earned 45 🪙"), so you see which work pays.
+27. ~~DONE run 32~~ [tycoon] Each session's card shows the coins its finished turns have earned ("earned 45 🪙"), so you see which work pays.
 28. ~~DONE run 31~~ [office life] First turn after a long idle stretch (the robot was dozing): it yawns/stretches and grabs a coffee on the way to its desk.
 29. ~~DONE run 30~~ [clarity] Hovering a pod sign shows the full session name and project (signs are often cut off: "Pixel-agents-style robot offi…").
 30. [tycoon] Second shop item: a desk plant on a robot's own desk (doesn't block walkways), bought per pod.
@@ -256,3 +256,9 @@ _Added run 29 after playing the demo:_
 - **Checked:** `npm test` 8/8. Demo: one idle robot made to look idle for 2 h, another finished 1 min earlier; both switched to working through `setSession` (the real update path). Moxie-27 (dozy) stretched and said "Huh? Oh — back to work!"; Bolt-13 (fresh) did neither. Screenshot shows the line; no errors.
 - **Kept.** Dropped the coffee detour from the idea: it would delay a working robot reaching its desk and look like the wrong state.
 - **Next 3:** #27 coins per session (tycoon), #16 black bands at Fit (polish), #30 desk plants in the shop (tycoon). Then play the app for bug/clarity ideas.
+
+### Run 32 — tycoon: each session's card shows the coins it earned (idea #27)
+- **Changed:** `hud.js`, `main.js`, `index.html`. Each payout is now also added to a per-session tally (`ro-coins.earned`, same save, pruned together with the per-session paid marker). In the side panel, a lead's card shows a small gold "🪙 45" after its session name once it has earned anything, so you can see which work pays. Worker rows show none (their lead's turn pays). Guarded so the panel never depends on `hud.js` having loaded first (the run 11 lesson).
+- **Checked:** `npm test` 8/8. Demo: two turns finished → Juno-26 "🪙 5", Moxie-27 "🪙 5", total 10 = sum. Panel crop with every lead given 12: chip sits after the session name in gold, workers have none. Live page: loads, no errors (the headless browser has its own empty coin save).
+- **Kept.**
+- **Next 3:** play the app for bug/clarity ideas (runs 31–32 were office life + tycoon, so run 33 must be bug or clarity), #30 desk plants (tycoon), #16 black bands at Fit (polish).

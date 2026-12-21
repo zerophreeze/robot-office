@@ -44,8 +44,8 @@ function payTurn(r) {
   if (w.paid[r.id] === key) return;
   const steps = r.turnTool0 != null ? Math.max(0, (r.sess.toolCount || 0) - r.turnTool0) : 0;
   const amt = 5 + Math.min(15, steps); // 5 for finishing, +1 per real tool step (max +15)
-  w.coins += amt; w.paid[r.id] = key;
-  const ids = Object.keys(w.paid); if (ids.length > 200) for (const id of ids.slice(0, ids.length - 200)) delete w.paid[id];
+  w.coins += amt; w.paid[r.id] = key; w.earned = w.earned || {}; w.earned[r.id] = (w.earned[r.id] || 0) + amt; // per session, shown on its card
+  const ids = Object.keys(w.paid); if (ids.length > 200) for (const id of ids.slice(0, ids.length - 200)) { delete w.paid[id]; delete w.earned[id]; }
   saveWallet(w); renderCoins(true);
   emit({ kind: 'glyph', ch: `+${amt} 🪙`, x: r.x + 4, y: r.y - 50, vy: -12, life: 2.2, color: '#ffd84a', size: 1.1 });
 }
@@ -68,9 +68,11 @@ function buyPoster() {
   for (let i = 0; i < 12; i++) { const a = Math.random() * Math.PI * 2; emit({ kind: 'px', x: x + 7, y: y + 9, vx: Math.cos(a) * 28, vy: Math.sin(a) * 28 - 15, grav: 50, life: 0.8, color: pick(['#ffd84a', '#fff3b0', '#ffffff']) }); }
   const [sx, sy] = [x + 7, y + 9]; camTarget(Math.max(cam.tz, 2), sx, sy, cam.w / 2, cam.h / 2); // show where it went
 }
+let walletView = { coins: 0, earned: {} }; // last read, for cheap lookups while drawing the panel
+const earnedBy = (id) => (walletView.earned && walletView.earned[id]) || 0;
 function renderCoins(bump) {
   const el = document.getElementById('stat-coins'); if (!el) return;
-  el.textContent = loadWallet().coins; renderShop();
+  walletView = loadWallet(); el.textContent = walletView.coins; renderShop();
   if (bump) { const p = el.parentElement; p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump'); }
 }
 document.addEventListener('DOMContentLoaded', () => {
