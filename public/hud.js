@@ -330,6 +330,13 @@ function pixBadge(c, x, y, R, b, u) {
 function edgeAt(mx, my) { for (const h of edgeHits) if (Math.hypot(mx - h.x, my - h.y) < h.r) return h.id; return null; }
 
 // ---------- keyboard ----------
+// "?" toggles the controls card; Esc closes it without also deselecting/unfollowing (capture runs before main.js's Esc)
+window.addEventListener('keydown', (e) => {
+  const help = $('help'), tag = (document.activeElement && document.activeElement.tagName) || '';
+  if (/INPUT|TEXTAREA/.test(tag) || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === '?') { e.preventDefault(); help.hidden = !help.hidden; }
+  else if (e.key === 'Escape' && !help.hidden) { help.hidden = true; e.stopImmediatePropagation(); }
+}, true);
 window.addEventListener('keydown', (e) => {
   const tag = (document.activeElement && document.activeElement.tagName) || '';
   if (/INPUT|TEXTAREA/.test(tag) || e.metaKey || e.ctrlKey || e.altKey) return;

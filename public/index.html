@@ -52,6 +52,11 @@
   .hint { position: absolute; left: 16px; bottom: 14px; color: #e8ecff; font-size: 14px; padding: 5px 11px; pointer-events: none; }
   .hint { animation: hintOut 1s ease 9s forwards; }
   @keyframes hintOut { to { opacity: 0; transform: translateY(8px); } }
+  #help { position: absolute; left: 16px; bottom: 58px; z-index: 6; color: #e8ecff; font-size: 14px; padding: 10px 14px 8px; min-width: 300px; }
+  #help h3 { margin: 0 0 6px; font-size: 13px; letter-spacing: 1px; color: #ffd84a; }
+  #help table { border-collapse: collapse; } #help td { padding: 2px 10px 2px 0; vertical-align: top; }
+  #help td:first-child { white-space: nowrap; color: #9fe8ff; }
+  #help .help-foot { margin-top: 6px; font-size: 12px; color: var(--muted); }
   #empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
   #empty[hidden] { display: none; }
   #empty .card { pointer-events: auto; max-width: 440px; text-align: center; padding: 20px 24px; }
@@ -244,7 +249,19 @@
   </header>
   <main>
     <canvas id="view"></canvas>
-    <div class="hint win"><b>N</b> next robot that needs you · <b>1–9</b> pick an answer · <b>R</b> reply · click a robot to see where you left off · Esc to close</div>
+    <div class="hint win"><b>N</b> next robot that needs you · <b>1–9</b> pick an answer · <b>R</b> reply · click a robot to see where you left off · Esc to close · <b>?</b> all controls</div>
+    <div id="help" class="win" hidden><h3>CONTROLS</h3><table>
+      <tr><td>N</td><td>Jump to the next robot that needs you</td></tr>
+      <tr><td>1–9</td><td>Pick an answer on the open question</td></tr>
+      <tr><td>R</td><td>Reply to the selected robot</td></tr>
+      <tr><td>Click robot</td><td>See what it's doing and where you left off</td></tr>
+      <tr><td>Double-click</td><td>Follow a robot with the camera</td></tr>
+      <tr><td>Click map</td><td>Send the selected idle robot there</td></tr>
+      <tr><td>Drag · Wheel</td><td>Pan · zoom the office</td></tr>
+      <tr><td>F</td><td>Fit the whole office on screen</td></tr>
+      <tr><td>Esc</td><td>Stop following / close</td></tr>
+      <tr><td>🪙 counter</td><td>Coin shop: spend coins from finished turns</td></tr>
+    </table><div class="help-foot">Press ? or Esc to close</div></div>
     <div id="empty" hidden><div class="card win">
       <h2>The office is quiet 🤖</h2>
       <p>No Claude Code sessions in the last 30 minutes. Start <code>claude</code> in any project and a robot will clock in at that project's pod.</p>

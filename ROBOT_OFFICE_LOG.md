@@ -52,7 +52,7 @@ _Added run 33:_
 
 _Added run 35 after playing the live app:_
 32. ~~DONE run 35~~ [clarity] Hovering/selecting a robot highlights its whole team (lead + workers), so you can see who belongs to whom without reading the panel.
-33. [clarity] Press "?" for a small help card (N, 1–9, R, F, Esc, double-click to follow, coin shop): the hint bar fades after a few seconds.
+33. ~~DONE run 36~~ [clarity] Press "?" for a small help card (N, 1–9, R, F, Esc, double-click to follow, coin shop): the hint bar fades after a few seconds.
 34. [office life] When a robot gets a question for you, robots on break nearby glance toward it for a moment.
 35. [tycoon] Shop item #2: upgrade the pantry coffee machine (fancier mug + steam on coffee breaks), 60 🪙.
 36. [polish] Pod signs: very long times read "idle 1d" instead of "idle 22h"+.
@@ -292,3 +292,9 @@ _Added run 35 after playing the live app:_
 - **Checked:** `npm test` 8/8. Demo at 2× density, lead Luma-15 selected with worker Gear-69 at a desk: both carry the red team diamond (lead with white centre); no errors.
 - **Kept.**
 - **Next 3:** #33 "?" help card (clarity), #34 glance at a robot with a question (office life), #36 "idle 1d" signs (polish).
+
+### Run 36 — clarity: "?" shows every control (idea #33)
+- **Changed:** `index.html` + `hud.js`. Pressing **?** toggles a CONTROLS card (same blue window style) listing every control that actually exists: N, 1–9, R, click robot, double-click to follow, click map to send an idle robot, drag/wheel, F, Esc, and the 🪙 coin shop. The bottom hint bar (which fades after 10 s) now ends with "? all controls". Esc closes the card first without also deselecting or unfollowing (capture-phase listener). The card sits just above the hint bar (my layout choice) and is ignored while typing in a text box.
+- **Checked:** `npm test` 8/8. Demo with real key events: ? opens, Esc closes and keeps the selected robot, a second Esc deselects as before, ? reopens. Screenshot: card clear of the hint bar and the office; no errors. (A first check sent keys straight to `window`, which skips the capture phase and wrongly showed a deselect; real keypresses come from the page body.)
+- **Kept.**
+- **Next 3:** #34 glance at a robot with a question (office life), #36 "idle 1d" signs (polish), #35 coffee machine upgrade (tycoon).
