@@ -399,6 +399,7 @@ function drawOverlayInner(t) {
   // pod nameplates
   const pf = Math.round(Math.max(12, Math.min(15, 6 * s)));
   c.font = `600 ${pf}px ${PIX}`;
+  const podHits = []; // sign boxes this frame, for the hover tooltip
   for (const pod of pods) {
     const [sx, sy] = toScreen(pod.x * TS + 64, (pod.y + 2) * TS + 5);
     if (!pod.project) { c.globalAlpha = 0.35; outlinedText(c, 'open pod', sx, sy, '#e8ecf5', OUT, 3); c.globalAlpha = 1; continue; }
@@ -407,6 +408,7 @@ function drawOverlayInner(t) {
     const sw = since ? c.measureText(since.text).width + pf * 0.6 : 0;
     const label = fitText(c, name, Math.max(96 * s + 20, 9 * TS * s - 14 - pf * 2) - sw); const lw = c.measureText(label).width, w = lw + pf * 2 + sw, h = pf * 1.35; // pods sit 9 tiles apart: names may use that room
     pixBox(c, sx - w / 2, sy - h / 2, w, h, { u, grad: ['#8a5634', '#6b4026'], border: '#d9a46c', shine: 'rgba(255,220,170,0.35)' });
+    podHits.push({ x: sx - w / 2, y: sy - h / 2, w, h, pod, lead, name, since });
     c.fillStyle = `hsl(${pod.hue},85%,62%)`; c.fillRect(Math.round(sx - w / 2 + pf * 0.45), Math.round(sy - pf * 0.25), Math.round(pf * 0.5), Math.round(pf * 0.5));
     const lx = sx - w / 2 + pf * 1.3 + lw / 2;
     outlinedText(c, label, lx, sy + 1, '#fff6e0', '#3a2213', 3);
@@ -564,6 +566,23 @@ function drawOverlayInner(t) {
     pixBox(c, bx, sy + u * 2, w, h, { u, grad: ['#33449a', '#18225a'], border: id === selectedId ? '#7ff0ff' : '#dfe6ff' });
     c.font = `600 ${nf}px ${PIX}`; c.fillStyle = '#fff'; c.fillText(label, bx + w / 2, sy + u * 2 + nf * 0.65 + 1);
     c.font = `500 ${nf2}px ${PIX}`; c.fillStyle = col2; c.fillText(line2, bx + w / 2, sy + u * 2 + nf * 1.3 + nf2 * 0.55);
+  }
+  // pod sign hover: the full session name (signs are often cut off) + project, time and team size
+  if (mouseWorld && !hoverId && !(drag && drag.moved)) {
+    const [mx, my] = toScreen(mouseWorld[0], mouseWorld[1]);
+    const hit = podHits.find((p) => mx >= p.x && mx <= p.x + p.w && my >= p.y && my <= p.y + p.h);
+    if (hit) {
+      const nf = 14, nf2 = 12; c.font = `600 ${nf}px ${PIX}`;
+      const lines = wrapText(c, hit.name || 'Session', 300, 3);
+      const team = [...robots.values()].filter((r) => !r.gone && teamOf(r) === hit.pod.project).length;
+      const line2 = [hit.lead && hit.lead.sess.project || hit.pod.label, hit.since && hit.since.text, team > 1 ? `${team} robots` : null].filter(Boolean).join(' · ');
+      const w1 = Math.max(...lines.map((l) => c.measureText(l).width)); c.font = `500 ${nf2}px ${PIX}`; const w2 = c.measureText(line2).width;
+      const w = Math.max(w1, w2) + 18, h = lines.length * nf * 1.25 + nf2 * 1.4 + 8;
+      const bx = clampBox(hit.x + hit.w / 2 - w / 2, w, cam.w), by = clampBox(hit.y - h - 6, h, cam.h);
+      pixBox(c, bx, by, w, h, { u, grad: ['#33449a', '#18225a'], border: '#d9a46c' });
+      c.font = `600 ${nf}px ${PIX}`; c.fillStyle = '#fff6e0'; lines.forEach((l, i) => c.fillText(l, bx + w / 2, by + 5 + nf * 1.25 * (i + 0.5)));
+      c.font = `500 ${nf2}px ${PIX}`; c.fillStyle = hit.since ? hit.since.color : '#b9c0d4'; c.fillText(line2, bx + w / 2, by + 5 + lines.length * nf * 1.25 + nf2 * 0.6);
+    }
   }
 }
 

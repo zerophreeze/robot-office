@@ -44,7 +44,7 @@ _Added run 29 after playing the demo:_
 26. ~~DONE run 29~~ [clarity] Speech bubbles of neighbours talking at once overlap (a lead's "@Worker task" and the worker's reply land on top of each other): 14% of samples.
 27. [tycoon] Each session's card shows the coins its finished turns have earned ("earned 45 🪙"), so you see which work pays.
 28. [office life] First turn after a long idle stretch (the robot was dozing): it yawns/stretches and grabs a coffee on the way to its desk.
-29. [clarity] Hovering a pod sign shows the full session name and project (signs are often cut off: "Pixel-agents-style robot offi…").
+29. ~~DONE run 30~~ [clarity] Hovering a pod sign shows the full session name and project (signs are often cut off: "Pixel-agents-style robot offi…").
 30. [tycoon] Second shop item: a desk plant on a robot's own desk (doesn't block walkways), bought per pod.
 
 ## Runs
@@ -244,3 +244,9 @@ _Added run 29 after playing the demo:_
 - **Checked:** `npm test` 8/8. Same 45 s measurement, but on the boxes the game actually draws: 0 of 174 samples overlapping (up to 6 bubbles on screen at once), 60 fps, no errors. Screenshot: "@Volt-96 Profile the slow endpoint" stacked cleanly above "Done - wrote it up, too." Note: the Mac was very slow this run (macOS duetexpertd and storage-management services busy for over a day, load ~5), so headless Chrome took minutes to start; nothing to do with Robot Office.
 - **Kept.**
 - **Next 3:** #29 full name on pod-sign hover (clarity), #28 waking up after a long idle (office life), #27 coins per session (tycoon).
+
+### Run 30 — clarity: hover a pod sign for the full session name (idea #29)
+- **Changed:** `main.js`. Each pod sign's box is recorded as it's drawn; when the mouse is over one (and not over a robot), a blue tooltip above it shows the full session name (wrapped up to 3 lines) and, in the status colour, project · busy/idle/waits time · team size ("3 robots" when workers are there).
+- **Checked:** `npm test` 8/8. Live, at 2× density, hovering the first pod: the sign reads "Pixel-agents-style robot offi…" and the tooltip shows "Pixel-agents-style robot office" / "~ (home) · busy <1m" in green. No errors. (Run started on the user's "try again" after the previous attempt stalled while finding the end of the overlay function; nothing had been changed yet then.)
+- **Kept.**
+- **Next 3:** #28 waking up after a long idle (office life), #27 coins per session (tycoon), #16 black bands at Fit (polish).
