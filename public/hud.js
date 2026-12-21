@@ -37,6 +37,7 @@ const COIN_KEY = 'ro-coins';
 const memWallet = { coins: 0, paid: {} };
 const loadWallet = () => { if (DEMO) return memWallet; try { const w = JSON.parse(localStorage.getItem(COIN_KEY) || 'null'); return w && typeof w.coins === 'number' ? w : { coins: 0, paid: {} }; } catch { return { coins: 0, paid: {} }; } };
 const saveWallet = (w) => { if (DEMO) return; try { localStorage.setItem(COIN_KEY, JSON.stringify(w)); } catch {} };
+const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }; // your local day
 function payTurn(r) {
   if (r.sess.isTest) return; // level-preview robots do no real work
   const w = loadWallet(); // re-read: another open tab may have paid this turn already
@@ -45,6 +46,7 @@ function payTurn(r) {
   const steps = r.turnTool0 != null ? Math.max(0, (r.sess.toolCount || 0) - r.turnTool0) : 0;
   const amt = 5 + Math.min(15, steps); // 5 for finishing, +1 per real tool step (max +15)
   w.coins += amt; w.paid[r.id] = key; w.earned = w.earned || {}; w.earned[r.id] = (w.earned[r.id] || 0) + amt; // per session, shown on its card
+  const today = dayKey(); if (!w.day || w.day.date !== today) w.day = { date: today, coins: 0, turns: 0 }; w.day.coins += amt; w.day.turns++; // "earned today" in the shop
   const ids = Object.keys(w.paid); if (ids.length > 200) for (const id of ids.slice(0, ids.length - 200)) { delete w.paid[id]; delete w.earned[id]; }
   saveWallet(w); renderCoins(true);
   const had = awards.count; syncDecor();
@@ -71,7 +73,9 @@ function syncDecor() { const w = loadWallet(), d = w.decor || []; boughtDecor.le
 function renderShop() {
   const box = document.getElementById('shop'); if (!box || box.hidden) return;
   const w = loadWallet(), have = (w.decor || []).length, left = DECOR_SLOTS.length - have;
+  const day = w.day && w.day.date === dayKey() ? w.day : { coins: 0, turns: 0 };
   box.innerHTML = `<div class="shop-h">Office shop${DEMO ? ' <small>(demo: not saved)</small>' : ''}</div>
+    <div class="shop-today">${day.turns ? `Today: <b>+${day.coins} 🪙</b> from ${day.turns} finished turn${day.turns === 1 ? '' : 's'}` : 'No finished turns yet today'}</div>
     <div class="shop-row"><span>🖼️ Wall poster <small>${have}/${DECOR_SLOTS.length} hung</small></span>
     <button id="buy-poster" ${left && w.coins >= POSTER_PRICE ? '' : 'disabled'}>${left ? `Buy · ${POSTER_PRICE} 🪙` : 'Walls full'}</button></div>
     ${UPGRADES.map((u) => `<div class="shop-row"><span>${u.icon} ${u.label} <small>${u.sub}</small></span>

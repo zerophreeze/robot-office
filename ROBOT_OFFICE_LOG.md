@@ -79,9 +79,9 @@ _Added run 49:_
 
 _Added run 50 (played the app; 3 ideas were left):_
 49. ~~DONE run 50~~ [office life] Lunch hour: 12:00–13:30 your clock, breaks drift to the pantry.
-50. [office life] Going home: a robot whose session ended waves 👋 to teammates still at their desks before taking the lift.
+50. ~~ALREADY HANDLED (found run 52: `sayBye` waves 👋 and a nearby idle robot waves back)~~ [office life] Going home: a robot whose session ended waves 👋 to teammates still at their desks before taking the lift.
 51. ~~DONE run 51~~ [clarity] Hovering an empty desk that a robot just left shows "Atom-62 worked here · last: Edit server.js · 5m ago".
-52. [tycoon] Shop shows "earned today" next to the lifetime total, so you see what today's real work paid.
+52. ~~DONE run 52~~ [tycoon] Shop shows "earned today" next to the lifetime total, so you see what today's real work paid.
 53. [polish] Speech bubbles from robots far off-screen are skipped, and bubbles fade instead of popping out.
 
 ## Runs
@@ -421,3 +421,10 @@ _Added run 50 (played the app; 3 ideas were left):_
 - **Checked:** `npm test` 8/8. Demo: a real departure was recorded (Bolt-72, worker, "Review the diff for bugs"). In demo a new worker takes a freed desk within a second, so for the screenshot I copied a real record onto a desk in an empty pod and hovered it with a real mouse event: box drawn above the desk, readable, no errors. Live page loads with Atom-62 and Gizmo-19, no errors.
 - **Kept.**
 - **Next 3:** #46 typing ticks (polish), #50 going-home wave (office life), #52 "earned today" (tycoon).
+
+### Run 52 — tycoon: "earned today" in the shop (idea #52)
+- **Skipped #50** (going-home wave): it already exists (`sayBye` + a nearby robot on a break waves back), marked ALREADY HANDLED.
+- **Changed:** `hud.js` `payTurn` also adds to `wallet.day = {date, coins, turns}` (your local day; resets on the first paid turn of a new day). The shop's first line says "Today: +N 🪙 from M finished turns", or "No finished turns yet today". `index.html`: `.shop-today` style (grey, coins in gold). Only real paid turns count; your saved wallet gains the new `day` field on its next payment and nothing else changes. The count starts now: turns paid before this change aren't in it.
+- **Checked:** `npm test` 8/8. Demo: after 2 real paid turns the day record was {coins 10, turns 2}, matching the wallet's total earned (10); screenshot shows "Today: +10 🪙 from 2 finished turns" at the top of the shop. Live: shop opens with "No finished turns yet today", no errors, coins untouched.
+- **Kept.**
+- **Next 3:** #46 typing ticks (polish), #53 bubbles fade (polish), #30 desk plants (tycoon). 3 left (plus #8) → next run may need to add ideas. Next run must not be tycoon/office/polish three in a row: runs 50 office, 51 clarity, 52 tycoon → polish OK.
