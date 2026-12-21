@@ -1009,6 +1009,10 @@ function drawLights(g, t) {
     g.globalAlpha = Math.min(1, L.a * (typeof v === 'number' ? v : 1) * (night ? 1.6 : 1)); g.drawImage(glowSprite(col), L.x - L.r, L.y - L.r, L.r * 2, L.r * 2);
   }
   g.restore();
+  if (night) for (const [r, st] of roomLit) { // empty rooms after dark: lights off, so the floor goes a shade darker
+    const dark = 0.3 * Math.max(0, Math.min(1, (1.6 - st.v) / 1.4)); if (dark < 0.01) continue;
+    g.globalAlpha = dark; g.fillStyle = '#0a0c24'; g.fillRect(r.x0 * TS, r.y0 * TS, (r.x1 - r.x0 + 1) * TS, (r.y1 - r.y0 + 1) * TS); g.globalAlpha = 1;
+  }
 }
 const SCREEN_GLOW = { code: '#6f8cff', term: '#5dff8a', read: '#dfe8ff', web: '#e8f0ff', agent: '#b08cff', todo: '#fff2b8', think: '#62e6ff', chat: '#ffd9a8', wait: '#ffa63d', done: '#5dff8a', idle: '#6a5cff' };
 const deskLight = (d) => lights.push({ x: d.x * TS + 16, y: d.y * TS - 8, r: 16, a: 0.35, color: () => SCREEN_GLOW[d.screen] || '#000000', on: () => (d.screen === 'off' ? 0 : d.screen === 'idle' ? 0.3 : 1) });
@@ -1024,7 +1028,18 @@ addLight(13 * TS, 1.5 * TS, 36, '#62e6ff', 0.18);
 addLight(27 * TS, 10 * TS - 2, 22, '#ff5ea8', 0.26);
 addLight(6 * TS, 17 * TS, 28, '#e8f6ff', 0.5, () => pantry.fridgeOpen);
 DOCK_X.forEach((x) => addLight(x * TS + 8, 19 * TS, 18, '#5dff8a', 0.4, () => !!spots.find((s) => s.kind === 'charge' && s.ax === x)?.occupant));
-const ceilingLights = (r, x0 = r.x0) => { for (let x = x0 + 5; x < r.x1; x += 10) for (let y = r.y0 + 4; y < r.y1; y += 9) addLight(x * TS, y * TS, 70, '#ffe7c2', 0.04, () => (skyColors().night ? 1.6 : 0)); };
+// after dark a room's ceiling lights follow who's in it: on while any robot is inside, easing down to a dim night-light once the last one leaves
+const roomLit = new Map();
+function roomLight(r, t) {
+  let st = roomLit.get(r); if (!st) roomLit.set(r, st = { v: -1, t });
+  if (st.t === t && st.v >= 0) return st.v; // once per frame per room
+  const night = skyColors().night;
+  const busy = night && [...robots.values()].some((o) => !o.gone && o.alpha > 0 && o.x >= r.x0 * TS && o.x < (r.x1 + 1) * TS && o.y >= r.y0 * TS && o.y < (r.y1 + 1) * TS);
+  const goal = !night ? 0 : busy ? 1.6 : 0.2;
+  st.v = st.v < 0 ? goal : st.v + (goal - st.v) * (1 - Math.exp(-Math.max(0, t - st.t) * 2.5)); st.t = t;
+  return st.v;
+}
+const ceilingLights = (r, x0 = r.x0) => { for (let x = x0 + 5; x < r.x1; x += 10) for (let y = r.y0 + 4; y < r.y1; y += 9) addLight(x * TS, y * TS, 70, '#ffe7c2', 0.04, (t) => roomLight(r, t)); };
 for (const r of Object.values(ROOMS)) ceilingLights(r);
 
 // ---------- the annex: the office grows east when the pods fill up ----------

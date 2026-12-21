@@ -60,7 +60,7 @@ _Added run 35 after playing the live app:_
 _Added run 39 after playing the app:_
 37. ~~DONE run 39~~ [bug] Robots pile onto the same tile: a visitor landing on its friend, and workers that finish together all reporting from one spot.
 38. ~~DONE run 40~~ [clarity] The tray shows "✓" for a finished session, but not which one; hovering a ✓ tray robot should say what it finished.
-39. [office life] At night (after 19:30) the last idle robots switch off desk lamps / monitors as they head to charge.
+39. ~~DONE run 42~~ [office life] At night (after 19:30) the last idle robots switch off desk lamps / monitors as they head to charge.
 40. [tycoon] Coin milestones: the first 100 / 500 coins earn a small framed "Employee of the month" plaque on the wall (real earnings only).
 41. [polish] Workers' report speech bubbles are long; wrap "Done: …" to two lines max with an ellipsis.
 
@@ -337,3 +337,9 @@ _Added run 39 after playing the app:_
 - **Checked:** `npm test` 8/8. Demo (wallet not saved): 100 → buy → 40 coins, button "Installed ✓" and disabled, second click charges nothing. Zoomed before/after screenshots of the pantry show the plain dark machine vs the chrome one with gold top and cups. Shop at 45 coins: poster buyable, espresso greyed out, buttons on one line. Live page loads with your saved wallet (espresso off), no errors. Your real coins were not touched.
 - **Kept.**
 - **Next 3:** #39 lights out at night (office life), #41 shorter report bubbles (polish), #40 coin milestone plaque (tycoon).
+
+### Run 42 — office life: lights out in empty rooms at night (idea #39, reshaped)
+- **Changed:** `world.js`. After dark (19:30–05:00, same clock as the windows), a room's ceiling lights now follow who's actually in it: full while any robot is inside, easing down over ~0.5 s to a dim night-light once the last one leaves. Empty rooms also get a soft dark-blue shade over their floor (up to 30%), so you can see at a glance which parts of the office are in use. Daytime is unchanged. Rooms too small for ceiling lights (pantry, lounge, meeting) keep their lamps as before. I reshaped the idea from "robots switch off monitors" because monitors already go off when nobody's at a desk; lights following occupancy shows the same thing truthfully. Fade speed and shade strength are my choices.
+- **Checked:** `npm test` 8/8. Demo with night forced: room light levels = workspace/game/billiard/charge 1.6 (robots inside), empty annex 0.2; screenshot shows the empty annex clearly dimmer than the busy workspace; no errors. (It's daytime here, so the live office looks the same until 19:30.)
+- **Kept.**
+- **Next 3:** #41 shorter report bubbles (polish), #40 coin milestone plaque (tycoon), #30 desk plants (tycoon). Next run should be bug/clarity if one turns up (the last two were tycoon + office life).
