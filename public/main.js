@@ -663,9 +663,12 @@ function renderPanel(force) {
   for (const r of robots.values()) { const k = r.sess.projectKey; if (!groups.has(k)) groups.set(k, { name: r.sess.project, cwd: r.sess.cwd, hue: r.hue, list: [] }); groups.get(k).list.push(r); }
   let html = '';
   renderCard(force);
-  for (const [k, gr] of [...groups].sort((a, b) => a[1].name.localeCompare(b[1].name))) {
+  // teams that need you first, then busy ones, then the rest (alphabetical within each); long-quiet teams are dimmed
+  const rank = (gr) => (gr.list.some((r) => !r.gone && r.status === 'waiting') ? 0 : gr.list.some((r) => !r.gone && r.status === 'working') ? 1 : 2);
+  for (const [k, gr] of [...groups].sort((a, b) => rank(a[1]) - rank(b[1]) || a[1].name.localeCompare(b[1].name))) {
     const working = gr.list.filter((r) => r.status === 'working' || r.status === 'waiting').length;
-    html += `<section class="proj win" style="--hue:${gr.hue}"><header><span class="dot"></span><span class="pname" title="${esc(gr.cwd)}">${esc(gr.name)}</span><span class="pcount">${working}/${gr.list.length} busy</span></header>`;
+    const quiet = gr.list.every((r) => r.isWorker || r.gone || r.longIdle);
+    html += `<section class="proj win${quiet ? ' quiet' : ''}"${quiet ? ' title="Quiet for over an hour"' : ''} style="--hue:${gr.hue}"><header><span class="dot"></span><span class="pname" title="${esc(gr.cwd)}">${esc(gr.name)}</span><span class="pcount">${working}/${gr.list.length} busy</span></header>`;
     const mains = gr.list.filter((r) => !r.isWorker).sort((a, b) => a.name.localeCompare(b.name));
     const orphans = gr.list.filter((r) => r.isWorker && !robots.has(r.parentId));
     const row = (r, worker) => `<button class="bot ${worker ? 'worker' : ''} ${r.id === selectedId ? 'sel' : ''}" data-id="${esc(r.id)}"><img src="${portrait(r)}" alt=""><span class="bmain"><span class="bname">${worker ? '↳ ' : ''}${esc(r.name)}${lvChip(r, worker)} <span class="btitle">${worker ? esc(r.sess.title || r.sess.agentType || '') : esc(r.char.arch.title)}</span></span>${!worker && (r.sess.name || r.sess.title) ? `<span class="bsess">“${esc(r.sess.name || r.sess.title)}”${typeof earnedBy === 'function' && earnedBy(r.id) ? ` <span class="coinchip" title="Coins this session's finished turns have earned">🪙 ${earnedBy(r.id)}</span>` : ''}</span>` : ''}<span class="bdoing">${esc(doingText(r))}</span></span><span class="chip ${r.gone ? 'idle' : r.status}">${r.gone ? 'bye' : r.status}</span></button>`;

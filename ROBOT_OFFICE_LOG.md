@@ -62,10 +62,17 @@ _Added run 39 after playing the app:_
 38. ~~DONE run 40~~ [clarity] The tray shows "✓" for a finished session, but not which one; hovering a ✓ tray robot should say what it finished.
 39. ~~DONE run 42~~ [office life] At night (after 19:30) the last idle robots switch off desk lamps / monitors as they head to charge.
 40. ~~DONE run 44~~ [tycoon] Coin milestones: the first 100 / 500 coins earn a small framed "Employee of the month" plaque on the wall (real earnings only).
-41. [polish] Workers' report speech bubbles are long; wrap "Done: …" to two lines max with an ellipsis.
+41. ~~ALREADY HANDLED (checked run 45: bubbles wrap to 3 lines with "…", server sends only the first sentence)~~ [polish] Workers' report speech bubbles are long; wrap "Done: …" to two lines max with an ellipsis.
 
 _Added run 43:_
 42. ~~DONE run 43~~ [clarity] A turn started by a slash command shows only "/loop" in "You last asked" and the history, not which loop or what it was told to do.
+
+_Added run 45 after playing the app:_
+43. ~~DONE run 45~~ [clarity] "On the floor" lists teams alphabetically, so a team that needs you can sit below idle ones; long-quiet teams look as loud as busy ones.
+44. [office life] Sub-agents spawned together walk out of the lift in a short single-file line instead of all at once.
+45. [tycoon] Shop item: "Big screen" for the game room TV (bigger screen, robots watching it cheer more), 80 🪙.
+46. [polish] Optional soft typing ticks while robots type (off by default, toggle next to 🔔).
+47. [clarity] Hovering a pod sign that says "waits 3m" shows the question being asked (it's only on the robot/tray today).
 
 ## Runs
 
@@ -359,3 +366,10 @@ _Added run 43:_
 - **Checked:** `npm test` 8/8. Demo: wallet 95 + a 15-coin turn → 110, awards 0→1, robot said the award line, shop row correct. Zoomed screenshots with all 4 earned: first version overlapped the baseboard and read like drawers, so I restyled them as certificates and moved them up into the free wall; the final screenshot shows them clear of the AC, window and sign. Live page loads, no errors (headless browser has its own empty storage, so it shows 0 there; yours uses your real earnings).
 - **Kept.**
 - **Next 3:** #41 shorter report bubbles (polish), #30 desk plants (tycoon), #8 labels cropped (polish). Only 3 left → next run plays the app and adds 5 ideas; it should also be bug/clarity (the last two were clarity + tycoon, so a 3rd office/tycoon/polish run in a row isn't allowed after the next one).
+
+### Run 45 — clarity: teams that need you come first in the panel (new idea #43)
+- **Played the app first:** 2-min demo hunt (stuck walking, waiting not seated, finished workers lingering >40 s, desks owned by someone else, workers in another team's pod, bubble length): nothing found, no errors. Idea #41 turned out to be already handled (3-line wrap + first sentence only). Added 5 ideas (#43–#47).
+- **Changed:** `main.js` `renderPanel`: project teams are ranked: anyone waiting on you → first, anyone working → next, the rest last; alphabetical within each rank (was alphabetical only). A team whose main robots have all been idle over an hour gets a `quiet` class, dimmed to 62% (full on hover, tooltip "Quiet for over an hour"); CSS in `index.html`. Dim level is my choice.
+- **Checked:** `npm test` 8/8. Demo, 64 samples over 45 s with a fresh render each time: order always correct (needs-you → busy → rest). Without forcing a render, 2 of 40 samples lagged a status change by under a second (the panel refreshes every 0.4–1 s), which is expected. Live office: "~ (home)" (busy) now above "FuelUp-worktrees", which is dimmed (idle ~1 day). Before, FuelUp sorted first alphabetically. Screenshot OK, no errors.
+- **Kept.**
+- **Next 3:** #47 question on pod-sign hover (clarity), #44 sub-agents walk in single file (office life), #45 big screen (tycoon).
