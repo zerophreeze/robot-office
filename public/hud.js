@@ -60,17 +60,22 @@ const POSTER_PRICE = 30;
 const ESPRESSO_PRICE = 60;
 // coins only come from finished turns and only go to the shop, so lifetime earnings = what's left + what was spent
 const AWARD_AT = [100, 250, 500, 1000];
-const lifetimeOf = (w) => w.coins + POSTER_PRICE * (w.decor || []).length + (w.up && w.up.espresso ? ESPRESSO_PRICE : 0);
+// room upgrades sold in the shop: key in wallet.up / world `upgrades`, where to sparkle when bought
+const UPGRADES = [
+  { key: 'espresso', icon: '☕', label: 'Espresso machine', sub: 'pantry upgrade', price: ESPRESSO_PRICE, at: [1 * TS + 14, 16 * TS - 4] },
+  { key: 'cinema', icon: '📺', label: 'Cinema setup', sub: 'game room TV', price: 80, at: [32 * TS + 8, 2 * TS + 8] },
+];
+const lifetimeOf = (w) => w.coins + POSTER_PRICE * (w.decor || []).length + UPGRADES.reduce((n, u) => n + (w.up && w.up[u.key] ? u.price : 0), 0);
 const awardsOf = (w) => AWARD_AT.filter((n) => lifetimeOf(w) >= n).length;
-function syncDecor() { const w = loadWallet(), d = w.decor || []; boughtDecor.length = 0; boughtDecor.push(...d); upgrades.espresso = !!(w.up && w.up.espresso); awards.count = awardsOf(w); }
+function syncDecor() { const w = loadWallet(), d = w.decor || []; boughtDecor.length = 0; boughtDecor.push(...d); for (const u of UPGRADES) upgrades[u.key] = !!(w.up && w.up[u.key]); awards.count = awardsOf(w); }
 function renderShop() {
   const box = document.getElementById('shop'); if (!box || box.hidden) return;
   const w = loadWallet(), have = (w.decor || []).length, left = DECOR_SLOTS.length - have;
   box.innerHTML = `<div class="shop-h">Office shop${DEMO ? ' <small>(demo: not saved)</small>' : ''}</div>
     <div class="shop-row"><span>🖼️ Wall poster <small>${have}/${DECOR_SLOTS.length} hung</small></span>
     <button id="buy-poster" ${left && w.coins >= POSTER_PRICE ? '' : 'disabled'}>${left ? `Buy · ${POSTER_PRICE} 🪙` : 'Walls full'}</button></div>
-    <div class="shop-row"><span>☕ Espresso machine <small>pantry upgrade</small></span>
-    <button id="buy-espresso" ${!upgrades.espresso && w.coins >= ESPRESSO_PRICE ? '' : 'disabled'}>${upgrades.espresso ? 'Installed ✓' : `Buy · ${ESPRESSO_PRICE} 🪙`}</button></div>
+    ${UPGRADES.map((u) => `<div class="shop-row"><span>${u.icon} ${u.label} <small>${u.sub}</small></span>
+    <button data-buy-up="${u.key}" ${!upgrades[u.key] && w.coins >= u.price ? '' : 'disabled'}>${upgrades[u.key] ? 'Installed ✓' : `Buy · ${u.price} 🪙`}</button></div>`).join('')}
     <div class="shop-row"><span>🏆 Awards <small>${awardsOf(w)}/${AWARD_AT.length} on the wall</small></span><small>${awardsOf(w) < AWARD_AT.length ? `next at ${AWARD_AT[awardsOf(w)]} earned (${lifetimeOf(w)} so far)` : 'all earned!'}</small></div>
     <div class="shop-note">${left && w.coins < POSTER_PRICE ? `Earn ${POSTER_PRICE - w.coins} more 🪙 by finishing real work.` : 'Coins come from turns your sessions finish.'}</div>`;
 }
@@ -83,14 +88,14 @@ function buyPoster() {
   for (let i = 0; i < 12; i++) { const a = Math.random() * Math.PI * 2; emit({ kind: 'px', x: x + 7, y: y + 9, vx: Math.cos(a) * 28, vy: Math.sin(a) * 28 - 15, grav: 50, life: 0.8, color: pick(['#ffd84a', '#fff3b0', '#ffffff']) }); }
   const [sx, sy] = [x + 7, y + 9]; camTarget(Math.max(cam.tz, 2), sx, sy, cam.w / 2, cam.h / 2); // show where it went
 }
-function buyEspresso() {
-  const w = loadWallet(); w.up = w.up || {};
-  if (w.coins < ESPRESSO_PRICE || w.up.espresso) return;
-  w.coins -= ESPRESSO_PRICE; w.up.espresso = true; saveWallet(w);
+function buyUpgrade(key) {
+  const u = UPGRADES.find((x) => x.key === key), w = loadWallet(); w.up = w.up || {};
+  if (!u || w.coins < u.price || w.up[key]) return;
+  w.coins -= u.price; w.up[key] = true; saveWallet(w);
   syncDecor(); renderCoins(true); renderShop();
-  const x = 1 * TS + 14, y = 16 * TS - 4;
+  const [x, y] = u.at;
   for (let i = 0; i < 14; i++) { const a = Math.random() * Math.PI * 2; emit({ kind: 'px', x, y, vx: Math.cos(a) * 30, vy: Math.sin(a) * 30 - 15, grav: 50, life: 0.9, color: pick(['#ffd84a', '#fff3b0', '#ffffff']) }); }
-  camTarget(Math.max(cam.tz, 2), x, y, cam.w / 2, cam.h / 2); // show the new machine
+  camTarget(Math.max(cam.tz, 2), x, y, cam.w / 2, cam.h / 2); // show what was bought
 }
 let walletView = { coins: 0, earned: {} }; // last read, for cheap lookups while drawing the panel
 const earnedBy = (id) => (walletView.earned && walletView.earned[id]) || 0;
@@ -103,7 +108,7 @@ document.addEventListener('DOMContentLoaded', () => {
   syncDecor(); renderCoins(false);
   const stat = document.querySelector('.stat.coins'), box = document.getElementById('shop');
   stat.addEventListener('click', (e) => { e.stopPropagation(); box.hidden = !box.hidden; renderShop(); });
-  box.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.id === 'buy-poster') buyPoster(); if (e.target.id === 'buy-espresso') buyEspresso(); });
+  box.addEventListener('click', (e) => { e.stopPropagation(); if (e.target.id === 'buy-poster') buyPoster(); if (e.target.dataset.buyUp) buyUpgrade(e.target.dataset.buyUp); });
   document.addEventListener('click', () => { box.hidden = true; });
   window.addEventListener('storage', (e) => { if (e.key === COIN_KEY) { syncDecor(); renderCoins(false); } }); // other tab bought or earned
 });

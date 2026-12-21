@@ -70,7 +70,7 @@ _Added run 43:_
 _Added run 45 after playing the app:_
 43. ~~DONE run 45~~ [clarity] "On the floor" lists teams alphabetically, so a team that needs you can sit below idle ones; long-quiet teams look as loud as busy ones.
 44. ~~DONE run 47~~ [office life] Sub-agents spawned together walk out of the lift in a short single-file line instead of all at once.
-45. [tycoon] Shop item: "Big screen" for the game room TV (bigger screen, robots watching it cheer more), 80 🪙.
+45. ~~DONE run 48 (as "Cinema setup")~~ [tycoon] Shop item: "Big screen" for the game room TV (bigger screen, robots watching it cheer more), 80 🪙.
 46. [polish] Optional soft typing ticks while robots type (off by default, toggle next to 🔔).
 47. ~~DONE run 46~~ [clarity] Hovering a pod sign that says "waits 3m" shows the question being asked (it's only on the robot/tray today).
 
@@ -385,3 +385,9 @@ _Added run 45 after playing the app:_
 - **Checked:** `npm test` 8/8. First test showed a bug in my first version: the robots placed at page load filled the queue, so a new robot waited ~6 s. Fixed as above. Demo after the fix: 3 sub-agents created in the same instant appeared at 0.04 s, 0.75 s, 1.44 s and were spread along the corridor (screenshot: single file out of the lift). Live page: both robots placed normally (alpha 1, no wait, queue 0), no errors.
 - **Kept.**
 - **Next 3:** #45 big screen (tycoon), #46 typing ticks (polish), #30 desk plants (tycoon). Next run must be bug/clarity if possible: after this run, two more 3–5 runs in a row isn't allowed (#45 would be the 2nd; fine once).
+
+### Run 48 — tycoon: "Cinema setup" for the game room TV (idea #45, reshaped)
+- **Changed:** `hud.js`: shop upgrades are now one `UPGRADES` list (espresso + cinema), so the rows, buying (`buyUpgrade`, `data-buy-up` buttons), `syncDecor` and lifetime earnings (used by the award certificates) all come from it; the espresso machine behaves as before. New "📺 Cinema setup · game room TV" for 80 🪙, saved as `w.up.cinema`. `world.js`: when installed, a soundbar under the TV with lights that blink while it's on, a coloured backlight matching the show, and a 4th show in the rotation (a racing game). `robots.js`: robots sitting down to watch TV sometimes say "Surround sound! 🔊" etc. The TV already fills its wall, so "bigger screen" became soundbar + backlight + new show. Price, colours and lines are my choices.
+- **Checked:** `npm test` 8/8. Demo: 200 coins → bought cinema and espresso with the real shop buttons → 60 coins, both "Installed ✓", lifetime still 200 (awards unaffected). Zoomed screenshot during the racing show: soundbar lights and backlight visible, screen fine. Live page loads with your saved wallet (both upgrades off, 2 rows in the shop), no errors; your coins untouched.
+- **Kept.**
+- **Next 3:** next run must be bug/clarity (runs 47 + 48 were office life + tycoon). Then #46 typing ticks (polish), #30 desk plants (tycoon), #8 labels (polish). Only 3 left → next run plays the app and adds 5 ideas.

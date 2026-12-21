@@ -531,14 +531,17 @@ const tvBody = sprite(68, 36, (g) => { g.fillStyle = '#16181f'; g.fillRect(0, 0,
 wallDecor.push({ draw: (g, t) => {
   const px = 30 * TS + 6, sx = px + 2, sy = 13, W = 64, H = 30;
   if (tv.on) {
-    const scene = Math.floor(t / 8) % 3; g.save(); g.beginPath(); g.rect(sx, sy, W, H); g.clip();
+    const scene = Math.floor(t / 8) % (upgrades.cinema ? 4 : 3); g.save(); g.beginPath(); g.rect(sx, sy, W, H); g.clip();
     if (scene === 0) { R(g, sx, sy, W, H, '#3aa0ff'); R(g, sx, sy + 20, W, 10, '#3bb54a'); R(g, sx, sy + 20, W, 2, '#62d870'); const bx = sx + ((t * 20) % (W + 10)) - 10; R(g, bx, sy + 13 - Math.abs(Math.sin(t * 5)) * 5, 7, 7, '#ffde59'); R(g, bx + 4, sy + 14 - Math.abs(Math.sin(t * 5)) * 5, 2, 2, '#2a2420'); R(g, sx + 20, sy + 4, 10, 3, '#fff'); R(g, sx + 44, sy + 7, 8, 2, '#fff'); }
     else if (scene === 1) { R(g, sx, sy, W, H, '#1e1440'); for (let i = 0; i < 10; i++) R(g, sx + ((i * 13 + t * 30) % W), sy + 2 + ((i * 7) % 26), 1, 1, '#fff'); const yy = sy + 10 + Math.sin(t * 2) * 3; R(g, sx + 24, yy, 14, 7, '#c9d2dc'); R(g, sx + 28, yy - 2, 6, 2, '#62e6ff'); R(g, sx + 38, yy + 2, 3, 3, '#ff9f43'); }
+    else if (scene === 3) { R(g, sx, sy, W, H, '#5fb4ff'); R(g, sx, sy + 14, W, 16, '#4a4f5e'); for (let i = 0; i < 6; i++) R(g, sx + ((i * 14 - t * 60) % W + W) % W, sy + 21, 6, 1, '#f4f4f4'); const cx = sx + 26 + Math.sin(t * 1.7) * 8; R(g, cx, sy + 17, 10, 5, '#e74c3c'); R(g, cx + 2, sy + 15, 5, 2, '#ff8f7a'); R(g, cx + 1, sy + 22, 2, 2, '#111'); R(g, cx + 7, sy + 22, 2, 2, '#111'); R(g, sx + 6, sy + 4, 12, 4, '#fff'); } // racing (cinema upgrade)
     else { R(g, sx, sy, W, H, '#2b7a3b'); R(g, sx + W / 2, sy, 1, H, '#e8ffe8'); const bx = sx + 6 + Math.abs(((t * 25) % 104) - 52); R(g, bx, sy + 13 + Math.sin(t * 3) * 6, 3, 3, '#fff'); R(g, sx + 4, sy + 10, 2, 8, '#fff'); R(g, sx + W - 6, sy + 12, 2, 8, '#fff'); }
     g.restore(); g.globalAlpha = 0.08; for (let yy = 0; yy < H; yy += 2) R(g, sx, sy + yy, W, 1, '#000'); g.globalAlpha = 1;
   } else { R(g, sx, sy, W, H, '#0b0d14'); R(g, sx + 4, sy + 3, 14, 1, 'rgba(255,255,255,0.08)'); R(g, sx + 3, sy + 4, 1, 8, 'rgba(255,255,255,0.06)'); }
   blit(g, tvBody, px, 11); R(g, px + 62, 44, 2, 1, tv.on ? '#7dff9a' : '#d33');
+  if (upgrades.cinema) { R(g, px + 14, 48, 40, 4, '#16181f'); R(g, px + 14, 48, 40, 1, '#353a48'); for (let i = 0; i < 9; i++) R(g, px + 17 + i * 4, 50, 2, 1, tv.on && (i + Math.floor(t * 8)) % 3 ? '#62e6ff' : '#2b3040'); } // soundbar
 } });
+const TV_SCENE_GLOW = ['#3aa0ff', '#8a6bff', '#3bd25a', '#ff6b5a'];
 // Billiard wall: cue rack, neon sign, dartboard
 const cueRack = sprite(26, 21, (g) => { R(g, 0, 0, 26, 21, '#5a3520'); R(g, 1, 1, 24, 19, '#6d4228'); R(g, 1, 1, 24, 1, '#8d5934'); for (let i = 0; i < 5; i++) { R(g, 3 + i * 5, 3, 1, 16, '#e0bd82'); R(g, 3 + i * 5, 3, 1, 2, '#f4f4f4'); R(g, 3 + i * 5, 15, 1, 4, '#3a2418'); } });
 wallDecor.push({ draw: (g) => blit(g, cueRack, 22 * TS + 4, 153) });
@@ -827,7 +830,7 @@ addStatic(1, 16, 4, 1, sprite(64, 24, (g) => {
 const coffeeBody = sprite(16, 20, (g) => { R(g, 0, 0, 16, 20, '#2b303f'); R(g, 0, 0, 16, 1, '#4b5266'); R(g, 1, 1, 14, 5, '#3a4152'); R(g, 3, 2, 6, 2, '#62e6ff'); R(g, 4, 8, 8, 7, '#141926'); R(g, 3, 16, 10, 2, '#1d2131'); });
 const microBody = sprite(22, 13, (g) => { R(g, 0, 0, 22, 13, '#c9cfd9'); R(g, 0, 0, 22, 1, '#e8ecf2'); R(g, 17, 3, 3, 1, '#2b303f'); R(g, 17, 6, 3, 3, '#7d8596'); R(g, 0, 12, 22, 1, '#9aa3b5'); });
 // bought in the coin shop: chrome espresso machine with a gold trim and a pressure gauge
-const upgrades = { espresso: false };
+const upgrades = { espresso: false, cinema: false };
 const espressoBody = sprite(16, 20, (g) => { R(g, 0, 0, 16, 20, '#8d96a8'); R(g, 0, 0, 16, 1, '#ffd84a'); R(g, 0, 1, 1, 19, '#c3cad8'); R(g, 15, 1, 1, 19, '#5b6275'); R(g, 1, 1, 14, 5, '#b8c0cf'); R(g, 1, 6, 14, 1, '#ffd84a');
   R(g, 2, 2, 4, 3, '#2b303f'); R(g, 3, 3, 2, 1, '#e6ebf5'); R(g, 4, 3, 1, 1, '#e74c3c'); R(g, 10, 2, 4, 3, '#62e6ff'); R(g, 4, 8, 8, 7, '#141926'); R(g, 6, 7, 4, 2, '#5b6275'); R(g, 2, 16, 12, 2, '#5b6275'); R(g, 2, 16, 12, 1, '#c3cad8'); });
 addDynamic(16 * TS + 8, (g, t) => { // coffee machine + microwave
@@ -1025,6 +1028,7 @@ for (const d of desks) deskLight(d);
 for (const d of laptops) lights.push({ x: d.seatX, y: d.seatY - 8, r: 14, a: 0.3, color: () => SCREEN_GLOW[d.screen] || '#000000', on: () => (d.occupant && d.occupant.state === 'work' && d.screen !== 'off' ? (d.screen === 'idle' ? 0.3 : 1) : 0) });
 arcades.forEach((a) => addLight(a.x * TS + 8, 3 * TS + 6, 16, ['#3d8bff', '#ff4d6d', '#c06bff', '#2fe0b0'][a.i], 0.45, () => (a.busy ? 1 : 0.4)));
 addLight(32 * TS + 8, 2 * TS, 40, '#5fa8ff', 0.3, () => tv.on);
+addLight(32 * TS + 8, 2 * TS, 64, (t) => TV_SCENE_GLOW[Math.floor(t / 8) % 4], 0.3, () => upgrades.cinema && tv.on); // cinema backlight in the show's colour
 addLight(23 * TS + 8, 11 * TS, 22, '#ff5ec8', 0.4, () => (jukebox.on ? 1 : 0.25));
 addLight(28 * TS, 13 * TS + 4, 56, '#fff0b8', 0.22);
 addLight(11 * TS, 17 * TS + 8, 30, '#4fb3ff', 0.25);
