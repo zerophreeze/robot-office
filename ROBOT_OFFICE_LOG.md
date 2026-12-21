@@ -77,6 +77,13 @@ _Added run 45 after playing the app:_
 _Added run 49:_
 48. ~~DONE run 49~~ [clarity] With Robot Office in a background tab, only the title's "(1)" says someone needs you; the tab icon never changes.
 
+_Added run 50 (played the app; 3 ideas were left):_
+49. ~~DONE run 50~~ [office life] Lunch hour: 12:00–13:30 your clock, breaks drift to the pantry.
+50. [office life] Going home: a robot whose session ended waves 👋 to teammates still at their desks before taking the lift.
+51. [clarity] Hovering an empty desk that a robot just left shows "Atom-62 worked here · last: Edit server.js · 5m ago".
+52. [tycoon] Shop shows "earned today" next to the lifetime total, so you see what today's real work paid.
+53. [polish] Speech bubbles from robots far off-screen are skipped, and bubbles fade instead of popping out.
+
 ## Runs
 
 ### Run 1 — bug: robots stayed in the office after their session ended
@@ -401,3 +408,10 @@ _Added run 49:_
 - **Checked:** `npm test` 8/8. Demo, 30 s: icon state followed the title ("✓ Robot Office" → "(1) ✓ Robot Office"). The browser tab isn't in headless screenshots, so I drew the three generated icons large on the page: "2" orange badge, green ✓ badge, plain head; all clear. No errors.
 - **Kept.**
 - **Next 3:** #46 typing ticks (polish), #30 desk plants (tycoon), #8 labels (polish). Only 3 left → next run plays the app and adds 5 ideas.
+
+### Run 50 — office life: lunch hour (new idea #49)
+- **Played the app first** (3 ideas were left): added 5 ideas, #49–#53.
+- **Changed:** `robots.js` `isLunch()` (12:00–13:30 your local clock). During lunch, break choices weigh eating ×5, microwave ×3, fridge/vending ×2 and games ×0.6, next to the existing night and sleepy weights. A robot sitting down to eat at lunch sometimes says "Lunch break! 🥪" etc. Hours, weights and lines are my choices. Idle-only: working robots are not affected.
+- **Checked:** `npm test` 8/8. 3000 `chooseSpot` draws in demo: pantry 7% → 24% (eating 4% → 19%), games 28% → 13% with lunch forced on. With lunch forced on in demo, 2 robots were at the pantry within 96 s; screenshot shows one eating at the table and one at the microwave. No errors. Live it switches on by itself at noon.
+- **Kept.**
+- **Next 3:** next run must be bug/clarity (runs 48–50 were tycoon, clarity, office life; 49 broke the streak so polish/tycoon are allowed, but #51 clarity ranks first). #51 desk "worked here" tooltip (clarity), #46 typing ticks (polish), #50 going-home wave (office life).

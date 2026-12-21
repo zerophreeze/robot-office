@@ -149,6 +149,7 @@ const TOOL_ICON = { code: '✎', term: '>_', read: '👁', web: '🌐', agent: '
 
 // ============================================================================
 let lastSpawnAt = 0; // when the last robot stepped out of the lift (s, performance clock), to queue simultaneous arrivals
+function isLunch() { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(); return m >= 720 && m < 810; } // 12:00–13:30 local
 class Robot {
   constructor(sess, t) {
     this.id = sess.id; this.sess = sess; this.isWorker = !!sess.isWorker; this.parentId = sess.parentId || null;
@@ -276,10 +277,12 @@ class Robot {
     // social robots like being near friends
     const others = [...robots.values()].filter((r) => r !== this && r.mode === 'leisure');
     const night = skyColors().night; // late at night (your clock) breaks get quieter: recharge, nap, read
+    const lunch = isLunch(); // 12:00–13:30 your clock: breaks drift to the pantry
     let total = 0; const w = free.map((s) => {
       let v = s.weight; if (likes.includes(s.kind)) v *= 4; if (lowBattery && s.kind === 'charge') v *= 6; if (QUICK.has(s.kind)) v *= 0.6;
       if (sleepy) { if (s.kind === 'charge' || s.kind === 'nap') v *= 12; else if (s.kind === 'lounge') v *= 3; else v *= 0.1; }
       if (night) { if (s.kind === 'charge' || s.kind === 'nap') v *= 4; else if (s.kind === 'lounge' || s.kind === 'read') v *= 1.6; else if (/^(dance|arcade|pingpong|foosball|darts)$/.test(s.kind)) v *= 0.4; }
+      if (lunch) { if (s.kind === 'eat') v *= 5; else if (s.kind === 'microwave') v *= 3; else if (s.kind === 'fridge' || s.kind === 'vending') v *= 2; else if (/^(arcade|pingpong|foosball|darts|pool)$/.test(s.kind)) v *= 0.6; }
       if (this.char.chat > 0.6 && others.some((o) => o.spot && Math.hypot(o.spot.px - s.px, o.spot.py - s.py) < 50)) v *= 2.5;
       total += v; return v;
     });
@@ -313,6 +316,7 @@ class Robot {
 
   startActivity(s, t) {
     this.state = 'act'; this.activity = s.kind; this.item = s.item; this.sitting = s.sit; this.face = s.face; this.lastKind = s.kind;
+    if (s.kind === 'eat' && isLunch() && Math.random() < 0.3) later(1.5, (tt) => { if (this.activity === 'eat' && !(this.speech && this.speech.until > tt)) this.say(pick(['Lunch break! 🥪', 'Mmm, leftovers.', 'Anyone tried the new soup?', 'Refuelling…']), tt, { kind: 'self' }); });
     if (s.kind === 'tv' && upgrades.cinema && Math.random() < 0.3) later(2, (tt) => { if (this.activity === 'tv' && !(this.speech && this.speech.until > tt)) this.say(pick(['Surround sound! 🔊', 'This screen is amazing.', 'Movie night, every night.', 'Turn it up!']), tt, { kind: 'self' }); });
     if (s.kind === 'coffee' && upgrades.espresso && Math.random() < 0.35) later(1.2, (tt) => { if (this.activity === 'coffee' && !(this.speech && this.speech.until > tt)) this.say(pick(['Ooh, real espresso ☕', 'Best upgrade ever.', 'Double shot, please!', 'Smells like productivity.']), tt, { kind: 'self' }); });
     let d = rnd(12, 26);
