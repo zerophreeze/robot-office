@@ -132,11 +132,26 @@ function doneTip(rc) {
   return (ask ? `\nYou asked: ${one(ask, 90)}` : '') + (meta ? `\n${meta[0].toUpperCase() + meta.slice(1)}` : '') + (rc.lastAnswer ? `\nIt said: ${one(rc.lastAnswer, 120)}` : '');
 }
 let lastTray = null;
+// the tab icon tells you from another tab: orange dot + count = robots need you, green dot = something finished
+let lastIcon = '';
+function paintFavicon(waiting, done) {
+  const key = waiting ? 'w' + Math.min(waiting, 9) : done ? 'd' : ''; if (key === lastIcon) return; lastIcon = key;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 32; const g = cv.getContext('2d');
+  g.fillStyle = '#62e6ff'; g.fillRect(6, 8, 20, 16); g.fillStyle = '#141a28'; g.fillRect(10, 12, 4, 4); g.fillRect(18, 12, 4, 4); g.fillStyle = '#ffd84a'; g.fillRect(14, 2, 4, 6); // same robot head as the static icon
+  if (key) {
+    g.fillStyle = '#141a28'; g.beginPath(); g.arc(23, 23, 9, 0, Math.PI * 2); g.fill();
+    g.fillStyle = waiting ? '#ff7a59' : '#7dff9a'; g.beginPath(); g.arc(23, 23, 7.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = waiting ? '#2a0b00' : '#0b3018'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(waiting ? String(Math.min(waiting, 9)) : '✓', 23, 24);
+  }
+  let link = document.querySelector('link[rel="icon"]'); if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.appendChild(link); }
+  link.href = cv.toDataURL('image/png');
+}
 function renderTray() {
   const list = attention();
   const sig = list.map((a) => a.r.id + a.k + (a.r.id === selectedId) + longWait(a.r)).join('|');
   const waiting = list.filter((a) => a.k !== 'done').length, done = list.length - waiting;
   document.title = (waiting ? `(${waiting}) ` : '') + (done ? '✓ ' : '') + 'Robot Office';
+  paintFavicon(waiting, done);
   if (sig === lastTray) return; lastTray = sig;
   const el = $('tray');
   el.innerHTML = list.length ? list.slice(0, 9).map((a, i) => {

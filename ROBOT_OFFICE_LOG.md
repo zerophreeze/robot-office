@@ -74,6 +74,9 @@ _Added run 45 after playing the app:_
 46. [polish] Optional soft typing ticks while robots type (off by default, toggle next to 🔔).
 47. ~~DONE run 46~~ [clarity] Hovering a pod sign that says "waits 3m" shows the question being asked (it's only on the robot/tray today).
 
+_Added run 49:_
+48. ~~DONE run 49~~ [clarity] With Robot Office in a background tab, only the title's "(1)" says someone needs you; the tab icon never changes.
+
 ## Runs
 
 ### Run 1 — bug: robots stayed in the office after their session ended
@@ -391,3 +394,10 @@ _Added run 45 after playing the app:_
 - **Checked:** `npm test` 8/8. Demo: 200 coins → bought cinema and espresso with the real shop buttons → 60 coins, both "Installed ✓", lifetime still 200 (awards unaffected). Zoomed screenshot during the racing show: soundbar lights and backlight visible, screen fine. Live page loads with your saved wallet (both upgrades off, 2 rows in the shop), no errors; your coins untouched.
 - **Kept.**
 - **Next 3:** next run must be bug/clarity (runs 47 + 48 were office life + tycoon). Then #46 typing ticks (polish), #30 desk plants (tycoon), #8 labels (polish). Only 3 left → next run plays the app and adds 5 ideas.
+
+### Run 49 — clarity: the tab icon shows who needs you (new idea #48)
+- **Played the app first:** live sessions match the 2 running Claude processes. 3-min demo hunt with extra checks (stuck in the lift >10 s, invisible robots, stuck in "idle" state, two robots on one furniture spot, working robots away from their desk >20 s, plus the earlier ones): nothing found, no errors.
+- **Changed:** `hud.js` `paintFavicon(waiting, done)`, called where the tab title is set. It redraws the existing pixel robot-head icon with a badge: an orange dot with the count (max 9) when robots need you, a green ✓ dot when a turn finished and nothing waits, the plain head otherwise. Only repaints when that state changes. Colours match the tray badges.
+- **Checked:** `npm test` 8/8. Demo, 30 s: icon state followed the title ("✓ Robot Office" → "(1) ✓ Robot Office"). The browser tab isn't in headless screenshots, so I drew the three generated icons large on the page: "2" orange badge, green ✓ badge, plain head; all clear. No errors.
+- **Kept.**
+- **Next 3:** #46 typing ticks (polish), #30 desk plants (tycoon), #8 labels (polish). Only 3 left → next run plays the app and adds 5 ideas.
