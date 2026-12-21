@@ -203,6 +203,7 @@ class Robot {
 
   setSession(sess, t) {
     const prev = this.sess.status, wasDozy = this.longIdle; this.sess = sess; // wasDozy: idle for over an hour before this update
+    if (prev !== sess.status && sess.status === 'waiting' && this.alpha >= 1) glanceAt(this, t); // a real question/permission for you: robots on break nearby look over
     if (prev !== sess.status && !this.isWorker) {
       if ((prev === 'working' || prev === 'waiting') && sess.status === 'idle') {
         const tough = (sess.mood && sess.mood.turnFails) >= 3; // this turn fought back before it finished
@@ -676,6 +677,21 @@ function cheerOn(r, t) {
     if (!o.sitting && o.state !== 'walk') o.face = Math.abs(r.x - o.x) > Math.abs(r.y - o.y) ? (r.x < o.x ? 'left' : 'right') : (r.y < o.y ? 'up' : 'down');
     feel(o, 'cheer', tt); emit({ kind: 'glyph', ch: pick(['👏', '🎉', '🙌']), x: o.x + 7, y: o.y - 44, vy: -9, life: 1.4, color: '#ffd84a', size: 1.1 });
     if (i === 0 && !(o.speech && o.speech.until > tt)) o.say(pick([`Nice one, ${r.name}!`, 'Woo! 🎉', 'Told you you’d get it!', 'Way to go!', 'Ha, finally!']), tt, { to: r.id, kind: 'self' });
+  }));
+}
+// someone just got stuck waiting on the user: up to 3 robots on break within ~7 tiles turn to look for a couple of seconds, then go back to what they were doing
+function glanceAt(r, t) {
+  const near = [];
+  for (const o of robots.values()) {
+    if (o === r || o.gone || o.alpha < 1 || o.conv || o.busy || o.state !== 'act' || robotExpression(o, t) === 'sleep') continue;
+    const d = Math.hypot(o.x - r.x, o.y - r.y); if (d < 110) near.push({ o, d });
+  }
+  near.sort((a, b) => a.d - b.d).slice(0, 3).forEach(({ o }, i) => later(0.5 + i * 0.35 + Math.random() * 0.3, (tt) => {
+    if (o.gone || o.conv || o.state !== 'act') return;
+    const was = o.face, act = o.activity; o.faceToward(r);
+    emit({ kind: 'glyph', ch: '👀', x: o.x + 7, y: o.y - 44, vy: -6, life: 1.3, color: '#ffffff', size: 1 });
+    if (i === 0 && Math.random() < 0.5 && !(o.speech && o.speech.until > tt)) o.say(pick([`${r.name} needs the boss.`, 'Uh-oh, a question.', 'Someone ping the human!', `Hang in there, ${r.name}.`]), tt, { kind: 'self' });
+    later(2.2, () => { if (o.state === 'act' && o.activity === act && !o.conv) o.face = was; });
   }));
 }
 const emoteOf = (r, t) => (r.emote && t < r.emote.until ? r.emote.kind : null);

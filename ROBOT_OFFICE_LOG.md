@@ -53,7 +53,7 @@ _Added run 33:_
 _Added run 35 after playing the live app:_
 32. ~~DONE run 35~~ [clarity] Hovering/selecting a robot highlights its whole team (lead + workers), so you can see who belongs to whom without reading the panel.
 33. ~~DONE run 36~~ [clarity] Press "?" for a small help card (N, 1–9, R, F, Esc, double-click to follow, coin shop): the hint bar fades after a few seconds.
-34. [office life] When a robot gets a question for you, robots on break nearby glance toward it for a moment.
+34. ~~DONE run 37~~ [office life] When a robot gets a question for you, robots on break nearby glance toward it for a moment.
 35. [tycoon] Shop item #2: upgrade the pantry coffee machine (fancier mug + steam on coffee breaks), 60 🪙.
 36. [polish] Pod signs: very long times read "idle 1d" instead of "idle 22h"+.
 
@@ -298,3 +298,9 @@ _Added run 35 after playing the live app:_
 - **Checked:** `npm test` 8/8. Demo with real key events: ? opens, Esc closes and keeps the selected robot, a second Esc deselects as before, ? reopens. Screenshot: card clear of the hint bar and the office; no errors. (A first check sent keys straight to `window`, which skips the capture phase and wrongly showed a deselect; real keypresses come from the page body.)
 - **Kept.**
 - **Next 3:** #34 glance at a robot with a question (office life), #36 "idle 1d" signs (polish), #35 coffee machine upgrade (tycoon).
+
+### Run 37 — office life: robots on break glance at one that needs you (idea #34)
+- **Changed:** `robots.js` `glanceAt(r, t)`, called from `setSession` when a robot's real status turns `waiting` (a question or permission for you). Up to 3 robots on break within ~7 tiles (not working, not sleeping, not chatting, not walking) turn to face it one after another with a 👀. Half the time the nearest one says a line ("Luma-15 needs the boss.", "Someone ping the human!"…). After 2.2 s each turns back, but only if it's still doing the same activity. Distance, timing and lines are my choices.
+- **Checked:** `npm test` 8/8. 90 s demo: glanceAt fired for 3 real waiting transitions, no errors; a matched case had Beep-40, having a drink, turn right toward Luma-15 91 px away (correct direction). Zoomed screenshot shows the 👀 rising over the robot on break.
+- **Kept.**
+- **Next 3:** #36 "idle 1d" signs (polish), #35 coffee machine upgrade (tycoon), #30 desk plants (tycoon). After this: 4 ideas left (#8, #30, #35, #36).
