@@ -430,6 +430,14 @@ function drawOverlayInner(t) {
     outlinedText(c, label, lx, sy + 1, '#fff6e0', '#3a2213', 3);
     if (since) outlinedText(c, since.text, lx + lw / 2 + pf * 0.6 + (sw - pf * 0.6) / 2, sy + 1, since.color, '#3a2213', 3);
   }
+  // hovered/selected robot's team (lead + its workers): a small diamond in the team colour beside each teammate's head
+  const fx = robots.get(hoverId) || robots.get(selectedId), fteam = fx ? teamOf(fx) : null;
+  const mates = fteam ? [...robots.values()].filter((r) => !r.gone && r.alpha > 0.5 && teamOf(r) === fteam) : [];
+  if (mates.length > 1) for (const r of mates) {
+    const [hx, hy] = toScreen(r.x + 8, r.y - (r.sitting ? 30 : 36)); const d = Math.max(4, Math.round(2.4 * s)), bob = Math.round(Math.sin(t * 4 + r.x) * 1.5);
+    const dia = (k, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(hx, hy - k + bob); c.lineTo(hx + k, hy + bob); c.lineTo(hx, hy + k + bob); c.lineTo(hx - k, hy + bob); c.closePath(); c.fill(); };
+    dia(d + 2, OUT); dia(d, `hsl(${(robots.get(fteam) || r).hue},85%,62%)`); if (r === fx) dia(Math.max(1, d - 3), '#ffffff');
+  }
   // status tags over working robots (blue RPG windows)
   const bf = Math.round(Math.max(11, Math.min(14, 5.6 * s)));
   c.font = `600 ${bf}px ${PIX}`;

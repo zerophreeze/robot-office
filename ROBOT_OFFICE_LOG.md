@@ -50,6 +50,13 @@ _Added run 29 after playing the demo:_
 _Added run 33:_
 31. ~~DONE run 33~~ [clarity] While a working robot walks to its desk, its card/plate says only "Heading to desk…" and hides the session's real current step.
 
+_Added run 35 after playing the live app:_
+32. ~~DONE run 35~~ [clarity] Hovering/selecting a robot highlights its whole team (lead + workers), so you can see who belongs to whom without reading the panel.
+33. [clarity] Press "?" for a small help card (N, 1–9, R, F, Esc, double-click to follow, coin shop): the hint bar fades after a few seconds.
+34. [office life] When a robot gets a question for you, robots on break nearby glance toward it for a moment.
+35. [tycoon] Shop item #2: upgrade the pantry coffee machine (fancier mug + steam on coffee breaks), 60 🪙.
+36. [polish] Pod signs: very long times read "idle 1d" instead of "idle 22h"+.
+
 ## Runs
 
 ### Run 1 — bug: robots stayed in the office after their session ended
@@ -278,3 +285,10 @@ _Added run 33:_
 - **Checked:** `npm test` 8/8. Demo with the annex open (`?annex=2`) at Fit (s=1.67): bands are now dark grass with the building's shadow along the bottom edge; office, labels and panels unchanged; 60 fps; no errors.
 - **Kept.**
 - **Ideas left:** #8 labels cropped (polish), #30 desk plants (tycoon). Fewer than 3 → next run plays the app and adds 5 ideas (bug/clarity first).
+
+### Run 35 — clarity: see a robot's team at a glance (new idea #32)
+- **Played the app first:** live office (2 sessions) matches reality: this session at its desk, Gizmo-19 napping, labels visible, no errors. Added 5 new ideas (#32–#36).
+- **Changed:** `main.js`. When you hover or select a robot, every member of its team (the session's lead + its sub-agent workers) gets a small diamond in the team colour beside its head, gently bobbing; the hovered/selected one has a white centre. Only shown when the team has 2+ robots. First tried a dashed ring at the feet plus dotted links on the floor, but seated robots cover their own feet, so neither was visible; moved it to the overlay layer instead.
+- **Checked:** `npm test` 8/8. Demo at 2× density, lead Luma-15 selected with worker Gear-69 at a desk: both carry the red team diamond (lead with white centre); no errors.
+- **Kept.**
+- **Next 3:** #33 "?" help card (clarity), #34 glance at a robot with a question (office life), #36 "idle 1d" signs (polish).
