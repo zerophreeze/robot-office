@@ -202,7 +202,7 @@ class Robot {
   faceToward(o) { const dx = o.x - this.x, dy = o.y - this.y; this.face = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
 
   setSession(sess, t) {
-    const prev = this.sess.status; this.sess = sess;
+    const prev = this.sess.status, wasDozy = this.longIdle; this.sess = sess; // wasDozy: idle for over an hour before this update
     if (prev !== sess.status && !this.isWorker) {
       if ((prev === 'working' || prev === 'waiting') && sess.status === 'idle') {
         const tough = (sess.mood && sess.mood.turnFails) >= 3; // this turn fought back before it finished
@@ -214,6 +214,11 @@ class Robot {
         else if (Math.random() < 0.6) later(0.6, (tt) => this.say(lineFor(this, 'done', { other: randomOtherName(this) }), tt, { kind: 'self' }));
       } else if (prev === 'idle' && sess.status === 'working') {
         emit({ kind: 'glyph', ch: '!', x: this.x, y: this.y - 42, vy: -14, life: 1.2, color: '#ffd84a', size: 1.4 });
+        if (wasDozy) { // a real turn after a long quiet stretch: wake up, stretch, head in
+          this.stretchUntil = t + 1.4; this.shakeUntil = t + 0.3;
+          const am = new Date().getHours() < 11;
+          later(0.4, (tt) => this.say(pick(['*yawn* …oh! We’re on!', 'Huh? Oh — back to work!', 'Five more minutes… okay, I’m up!', am ? 'Good morning, office! ☕' : 'Rebooting… ready!']), tt, { kind: 'self' }));
+        }
       }
     }
   }

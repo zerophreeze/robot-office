@@ -43,7 +43,7 @@ _Added run 27:_
 _Added run 29 after playing the demo:_
 26. ~~DONE run 29~~ [clarity] Speech bubbles of neighbours talking at once overlap (a lead's "@Worker task" and the worker's reply land on top of each other): 14% of samples.
 27. [tycoon] Each session's card shows the coins its finished turns have earned ("earned 45 🪙"), so you see which work pays.
-28. [office life] First turn after a long idle stretch (the robot was dozing): it yawns/stretches and grabs a coffee on the way to its desk.
+28. ~~DONE run 31~~ [office life] First turn after a long idle stretch (the robot was dozing): it yawns/stretches and grabs a coffee on the way to its desk.
 29. ~~DONE run 30~~ [clarity] Hovering a pod sign shows the full session name and project (signs are often cut off: "Pixel-agents-style robot offi…").
 30. [tycoon] Second shop item: a desk plant on a robot's own desk (doesn't block walkways), bought per pod.
 
@@ -250,3 +250,9 @@ _Added run 29 after playing the demo:_
 - **Checked:** `npm test` 8/8. Live, at 2× density, hovering the first pod: the sign reads "Pixel-agents-style robot offi…" and the tooltip shows "Pixel-agents-style robot office" / "~ (home) · busy <1m" in green. No errors. (Run started on the user's "try again" after the previous attempt stalled while finding the end of the overlay function; nothing had been changed yet then.)
 - **Kept.**
 - **Next 3:** #28 waking up after a long idle (office life), #27 coins per session (tycoon), #16 black bands at Fit (polish).
+
+### Run 31 — office life: dozing robots wake up for a new turn (idea #28)
+- **Changed:** `robots.js` `setSession`. If a lead robot was `longIdle` (no real turn for over an hour, run 23) right before its session starts working again, it now stretches its arms up (1.4 s, existing pose), gives a little jolt, and says a sleepy line ("*yawn* …oh! We're on!", "Five more minutes… okay, I'm up!", "Good morning, office! ☕" before 11:00) as it heads to its desk. Recently active robots just get the existing "!". It doesn't delay sitting down, and it only fires on a real idle→working change.
+- **Checked:** `npm test` 8/8. Demo: one idle robot made to look idle for 2 h, another finished 1 min earlier; both switched to working through `setSession` (the real update path). Moxie-27 (dozy) stretched and said "Huh? Oh — back to work!"; Bolt-13 (fresh) did neither. Screenshot shows the line; no errors.
+- **Kept.** Dropped the coffee detour from the idea: it would delay a working robot reaching its desk and look like the wrong state.
+- **Next 3:** #27 coins per session (tycoon), #16 black bands at Fit (polish), #30 desk plants in the shop (tycoon). Then play the app for bug/clarity ideas.
