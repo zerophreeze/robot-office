@@ -531,7 +531,9 @@ function drawOverlayInner(t) {
   // ---- speech bubbles: RPG dialogue boxes ----
   const SPEECH_STYLE = { chat: ['#fffdf6', '#2a2030', '#c9c2e8'], self: ['#fffdf6', '#2a2030', '#c9c2e8'], move: ['#fffdf6', '#2a2030', '#c9c2e8'], delegate: ['#f3ebff', '#2a1a4a', '#b993f9'], report: ['#eafff1', '#0f3320', '#5fd98f'], message: ['#e8f7ff', '#0e2a3d', '#6ec8ff'], ask: ['#fff3df', '#3a2200', '#ffb347'], say: ['#ffffff', '#1a1e2e', '#9aa2ff'], busy: ['#ffe8e8', '#4a1010', '#ff8a8a'] };
   const sfz = Math.round(Math.max(12, Math.min(16, 6.4 * s))); c.font = `500 ${sfz}px ${PIX}`;
-  const speakers = [...robots.values()].filter((r) => r.speech && r.alpha > 0.5).sort((a, b) => a.y - b.y);
+  // only robots on (or just off) screen: an off-screen speaker's bubble would otherwise be pinned to the screen edge, next to nobody
+  const onScreen = (r) => { const [x, y] = toScreen(r.x, r.y); return x > -30 && x < cam.w + 30 && y > -10 && y < cam.h + 80; };
+  const speakers = [...robots.values()].filter((r) => r.speech && r.alpha > 0.5 && onScreen(r)).sort((a, b) => a.y - b.y);
   // neighbours talking at once (a lead and its worker sit side by side) must not cover each other: lay out first, bottom-up, nudging a bubble above any it would hit
   const blay = new Map();
   for (const r of speakers) {

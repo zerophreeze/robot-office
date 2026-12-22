@@ -82,7 +82,7 @@ _Added run 50 (played the app; 3 ideas were left):_
 50. ~~ALREADY HANDLED (found run 52: `sayBye` waves 👋 and a nearby idle robot waves back)~~ [office life] Going home: a robot whose session ended waves 👋 to teammates still at their desks before taking the lift.
 51. ~~DONE run 51~~ [clarity] Hovering an empty desk that a robot just left shows "Atom-62 worked here · last: Edit server.js · 5m ago".
 52. ~~DONE run 52~~ [tycoon] Shop shows "earned today" next to the lifetime total, so you see what today's real work paid.
-53. [polish] Speech bubbles from robots far off-screen are skipped, and bubbles fade instead of popping out.
+53. ~~DONE run 53 (off-screen half; the fade already existed)~~ [polish] Speech bubbles from robots far off-screen are skipped, and bubbles fade instead of popping out.
 
 ## Runs
 
@@ -428,3 +428,10 @@ _Added run 50 (played the app; 3 ideas were left):_
 - **Checked:** `npm test` 8/8. Demo: after 2 real paid turns the day record was {coins 10, turns 2}, matching the wallet's total earned (10); screenshot shows "Today: +10 🪙 from 2 finished turns" at the top of the shop. Live: shop opens with "No finished turns yet today", no errors, coins untouched.
 - **Kept.**
 - **Next 3:** #46 typing ticks (polish), #53 bubbles fade (polish), #30 desk plants (tycoon). 3 left (plus #8) → next run may need to add ideas. Next run must not be tycoon/office/polish three in a row: runs 50 office, 51 clarity, 52 tycoon → polish OK.
+
+### Run 53 — polish: no speech bubbles pinned to the screen edge (idea #53)
+- **Found:** bubbles already fade out over their last 0.35 s, so that half of #53 was done. The real problem: when zoomed in, a robot off-screen still drew its speech bubble, clamped to the screen edge next to nobody (visible in run 51's screenshot: "Sho…" and "Sprocket-21 Draft a migration plan" stuck at the left edge).
+- **Changed:** `main.js`: speech bubbles are drawn only for robots on screen or just off it (30 px to the sides, 80 px below for tall bubbles). Status labels, edge arrows for robots that need you, and the panel are unchanged, so nothing that needs you gets hidden.
+- **Checked:** `npm test` 8/8. Demo zoomed to 3× on the east pods: at the moment of the screenshot 3 robots were speaking, all off-screen, and no speech bubbles were pinned to the edges; no errors. The Mac kept sleeping during this run, which froze longer headless checks (two timed out and I stopped them); I used one short check instead of a longer sample.
+- **Kept.**
+- **Next 3:** #46 typing ticks (polish), #30 desk plants (tycoon), #8 labels (polish). Only 3 left → next run plays the app and adds 5 ideas. Runs 52 tycoon + 53 polish → next run should be bug/clarity or office life.
